@@ -111,6 +111,8 @@ ${works
       ...competencies.map((c) => [c.id, c.name]),
       ...otherJds.map((o) => [o.positionId, o.positionTitle]),
       [currentJd.positionId, currentPositionTitle],
+      [currentJd.id, `JD ${currentPositionTitle}`],
+      ...otherJds.map((o) => [o.jd.id, `JD ${o.positionTitle}`]),
     ]);
     const h = (t: unknown) => humanize(String(t ?? ""), dict);
     const results: AnalyzeWorkResult[] = [];

@@ -82,7 +82,8 @@ interface DataValue {
   dismissAiJob: () => void;
   /** วิเคราะห์งานใหม่ด้วย AI (เช่น หลังแก้รายละเอียดงาน หรือเพิ่งตั้งค่า Gemini) */
   reanalyzeWorks: (workIds: string[]) => Promise<void>;
-  generateRecommendations: (employeeId: string, targetPositionId: string) => Promise<number>;
+  /** replace = ลบคำแนะนำที่ยังไม่มีคนตัดสินใจ แล้วให้ AI แนะนำใหม่ตาม Gap ล่าสุด */
+  generateRecommendations: (employeeId: string, targetPositionId: string, opts?: { replace?: boolean }) => Promise<number>;
 }
 
 const DataCtx = createContext<DataValue | null>(null);
@@ -262,19 +263,24 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
 
   const generateRecommendations = useCallback(
-    async (employeeId: string, targetPositionId: string) => {
+    async (employeeId: string, targetPositionId: string, opts?: { replace?: boolean }) => {
       const emp = ds.employees.find((e) => e.id === employeeId);
+      const stale = opts?.replace
+        ? ds.recommendations.filter((r) => r.employeeId === employeeId && r.targetPositionId === targetPositionId && r.status === "suggested")
+        : [];
       if (!emp || aiRunning.current) return 0;
       aiRunning.current = true;
       setAiJob({ kind: "recommend", running: true, done: 0, total: 1, message: null, failed: false });
       try {
-        const recs = await recommendWork(ds, emp, targetPositionId);
+        const staleIds = new Set(stale.map((r) => r.id));
+        const recs = await recommendWork({ ...ds, recommendations: ds.recommendations.filter((r) => !staleIds.has(r.id)) }, emp, targetPositionId);
         const db = firestore();
         const batch = writeBatch(db);
+        stale.forEach((r) => batch.delete(doc(db, COL.recommendations, r.id)));
         recs.forEach((r) => batch.set(doc(db, COL.recommendations, r.id), r));
         await batch.commit();
         const pos = ds.positions.find((p) => p.id === targetPositionId)?.title ?? targetPositionId;
-        await audit({ action: "AI แนะนำงานพัฒนา", target: `สู่ตำแหน่ง ${pos}`, detail: `${recs.length} รายการ`, result: "info", employeeId, modelVersion: recs[0]?.modelVersion ?? null });
+        await audit({ action: "AI แนะนำงานพัฒนา", target: `สู่ตำแหน่ง ${pos}`, detail: `${recs.length} รายการ${stale.length ? ` (แทนคำแนะนำเดิมที่ยังไม่ได้ตัดสินใจ ${stale.length} รายการ)` : ""}`, result: "info", employeeId, modelVersion: recs[0]?.modelVersion ?? null });
         setAiJob({ kind: "recommend", running: false, done: 1, total: 1, failed: false, message: recs.length ? `AI แนะนำงานพัฒนา ${recs.length} รายการ` : "AI ไม่พบงานที่เหมาะสมเพิ่มเติม" });
         return recs.length;
       } catch (e) {
@@ -494,10 +500,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
     ds.aiAnalyses
       .filter((a) => seedWorks.has(a.workItemId) && (a.reviewStatus !== "pending" || (a.aiIsOutOfJd !== undefined && a.aiIsOutOfJd !== a.isOutOfJd)))
       .forEach((a) => restore.update(doc(db, COL.aiAnalyses, a.id), { reviewStatus: "pending", reviewNote: "", reviewedBy: null, reviewedAt: null, isOutOfJd: a.aiIsOutOfJd ?? a.isOutOfJd }));
+    // คำแนะนำของ AI เก็บไว้เช่นกัน (Demo ได้ผลเดิมทุกครั้ง) แต่คืนสถานะเป็น "แนะนำ"
+    ds.recommendations
+      .filter((r) => r.status !== "suggested")
+      .forEach((r) => restore.update(doc(db, COL.recommendations, r.id), { status: "suggested", decidedAt: null }));
     await restore.commit();
     await writeSeed(db, { includeAudit: false });
-    // คำแนะนำขึ้นกับ Gap ปัจจุบัน — ลบหลังคืนค่าข้อมูลครบแล้ว เพื่อให้ AI แนะนำใหม่จาก Gap ตั้งต้น
-    await deleteDocs(db, COL.recommendations, ds.recommendations.map((r) => r.id));
     await audit({ action: "Reset Demo", target: "ข้อมูลทั้งหมด", detail: `คืนค่าข้อมูลตั้งต้นโดย ${user?.email ?? ""}`, result: "info", employeeId: null });
   }, [ds, audit, user]);
 

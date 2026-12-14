@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, ClipboardCheck, Loader2, Send, Sparkles, Sprout, Trash2, X } from "lucide-react";
+import { Check, ClipboardCheck, Loader2, RefreshCw, Send, Sparkles, Sprout, Trash2, X } from "lucide-react";
 import { useData } from "@/context/DataContext";
 import { readiness } from "@/lib/analysis";
 import { PLAN_STATUS, thDate } from "@/lib/format";
@@ -96,8 +96,19 @@ export default function DevelopmentPage() {
 
       <div className="grid gap-6 xl:grid-cols-5">
         <div className="space-y-4 xl:col-span-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-navy">งานที่ AI แนะนำ</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="mr-auto text-base font-semibold text-navy">งานที่ AI แนะนำ</h2>
+            {recs.some((x) => x.status === "suggested") && (
+              <button
+                className="btn-outline text-xs"
+                disabled={!aiStatus?.configured || !!aiJob?.running || r.gaps.length === 0}
+                title="แทนคำแนะนำที่ยังไม่ได้ตัดสินใจ ด้วยคำแนะนำใหม่จาก Capability Gap ล่าสุด"
+                onClick={() => generateRecommendations(subject.id, target.id, { replace: true })}
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                แนะนำใหม่ตาม Gap ล่าสุด
+              </button>
+            )}
             <button
               className="btn-outline text-xs"
               disabled={!aiStatus?.configured || !!aiJob?.running || r.gaps.length === 0}

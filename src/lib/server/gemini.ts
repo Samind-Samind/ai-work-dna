@@ -145,7 +145,7 @@ export function humanize(text: string, dict: Record<string, string>): string {
       .replace(new RegExp(`\\s*\\(\\s*${c}\\s*\\)`, "g"), "") // "โครงการ e-Document (PRJ-03)" — ข้อความหน้าวงเล็บระบุชื่ออยู่แล้ว
       .replace(new RegExp(`(?<![A-Za-z0-9-])${c}(?![A-Za-z0-9-])`, "g"), name);
   }
-  return out;
+  return out.replace(/\bJD\s+JD\s+/g, "JD ");
 }
 
 /** ข้อความที่ AI ห้ามพูด (CLAUDE.md rule 2, เอกสารข้อ 16) — ใช้ตรวจผลลัพธ์ซ้ำฝั่ง server */

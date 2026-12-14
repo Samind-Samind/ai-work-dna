@@ -31,16 +31,17 @@ Next.js 14 (App Router) · TypeScript · Tailwind CSS · Lucide · Recharts · F
 - ใช้ **Google Gemini** จริง (ค่าเริ่มต้น `gemini-2.5-flash`, เปลี่ยนได้ด้วย `GEMINI_MODEL`) ผ่าน API route ฝั่ง server: `/api/ai/analyze-work`, `/api/ai/recommend`, `/api/ai/status`
 - ตั้งค่า `GEMINI_API_KEY` ได้ 2 แบบ: key ของ Google AI Studio (ขึ้นต้น `AIza`) หรือ key ของ OpenRouter (ขึ้นต้น `sk-or-`) ซึ่งจะเรียกโมเดล `google/<GEMINI_MODEL>` ผ่าน OpenRouter — ใน `.env.local` แล้ว **เริ่ม dev server ใหม่** — ห้ามใช้ prefix `NEXT_PUBLIC_`
 - เมื่อเข้าสู่ระบบ ระบบจะส่งงานที่ยังไม่มีผลวิเคราะห์ให้ Gemini อัตโนมัติ (ครั้งละ 6 งาน) และขอคำแนะนำงานพัฒนาเมื่อเปิดหน้า AI Development Plan
-- ผล AI เก็บใน Firestore (`aiAnalyses`, `recommendations`) พร้อมชื่อโมเดล — **Reset Demo** จะคืนสถานะการตรวจสอบผลวิเคราะห์งานเป็น "รอตรวจ" โดยไม่เรียก AI ซ้ำ และล้างคำแนะนำงานพัฒนาเพื่อให้ AI แนะนำใหม่จาก Gap ตั้งต้น ถ้าต้องการผลใหม่ให้กด "วิเคราะห์ใหม่ด้วย AI" ในหน้า AI Work Mapping
+- ผล AI เก็บใน Firestore (`aiAnalyses`, `recommendations`) พร้อมชื่อโมเดล — **Reset Demo** จะคืนสถานะการตรวจสอบผลวิเคราะห์งานเป็น "รอตรวจ" โดยไม่เรียก AI ซ้ำ และคืนสถานะคำแนะนำงานพัฒนาเป็น "แนะนำ" — Demo จึงได้ผลเดิมทุกครั้ง (ถ้าต้องการคำแนะนำใหม่ให้กด "ให้ AI แนะนำงานเพิ่ม") ถ้าต้องการผลใหม่ให้กด "วิเคราะห์ใหม่ด้วย AI" ในหน้า AI Work Mapping
 - ถ้ายังไม่ได้ตั้งค่าหรือเรียก Gemini ไม่ได้ ระบบใช้ตัววิเคราะห์สำรองแบบกฎ (`rule-fallback`) และแสดงแถบแจ้งเตือน — เมื่อเชื่อม Gemini ได้แล้ว ผลสำรองที่ยังไม่มีคนตรวจจะถูกวิเคราะห์ใหม่ด้วย Gemini อัตโนมัติ
 - ผลวิเคราะห์ที่เตรียมไว้ใน `src/data/seedData.ts` (`expectedAnalyses`) ใช้เป็นผลที่คาดหวังสำหรับประเมินความแม่นยำของ AI เท่านั้น ตัวเลขใน Demo จึงอาจต่างจากเดิมเล็กน้อยตามผลของ Gemini
-- ตัวเลขสรุป (% งานนอก JD, Career Readiness, Gap) คำนวณจากข้อมูลจริงใน `src/lib/analysis.ts` เช่น หัวหน้ารับรอง Evidence Dashboard แล้ว Readiness สู่ Senior BA เปลี่ยนจาก 78% เป็น 81%
+- ตัวเลขสรุป (% งานนอก JD, Career Readiness, Gap) คำนวณจากข้อมูลจริงใน `src/lib/analysis.ts` เช่น หัวหน้ารับรอง Evidence Dashboard แล้ว Readiness สู่ Senior BA เปลี่ยนจาก 81% เป็น 85%
 
-## ลำดับ Demo แนะนำ (ตาม Scenario ข้อ 17)
-1. Login → บุคลากร ณัฐธิดา → **My WorkDNA** (Readiness 78%, งานนอก JD 31%)
-2. **งานและโครงการ** → **AI Work Mapping** (ยอมรับ / แก้ไข / ปฏิเสธผล AI)
-3. **งานนอก JD** — 31% และ Hidden Capability: Senior BA, UX/UI, Project Management
+## ลำดับ Demo แนะนำ (ตาม Scenario ข้อ 17 — ตัวเลขจากผลของ Gemini)
+ก่อนเริ่ม: กด **Reset Demo** แล้วเลือกบทบาท ณัฐธิดา (Business Analyst)
+1. Login → บุคลากร ณัฐธิดา → **My WorkDNA** (Readiness Senior BA 81%, งานนอก JD 31%)
+2. **JD & Competency** และ **งานและโครงการ** → **AI Work Mapping** (เปิดการ์ด “วางแผนและนำ UAT ข้าม 4 ฝ่าย” · ยอมรับ / แก้ไข / ปฏิเสธผล AI)
+3. **งานนอก JD** — 31% (5 จาก 16 งาน) และ Hidden Capability: Senior BA, Project Manager, UX/UI, QA
 4. **Capability & Evidence** — Wireframe, Figma, UAT, Project Plan
-5. **Career Navigator** — Senior BA 78%, Gap: Leadership, Project Management
-6. **AI Development Plan** — ยอมรับงาน Project Planning / Weekly Coordination / Risk Tracking แล้วส่งให้หัวหน้า
-7. สลับเป็นหัวหน้า ธนากร → **Team Workforce Intelligence** → **รายการรอรับรอง** รับรอง Dashboard → Readiness เพิ่มเป็น 81%
+5. **Career Navigator** — Senior BA 81%, Gap: Leadership, Project Management, Data Analysis
+6. **AI Development Plan** — ยอมรับงานวางแผน/บริหารความเสี่ยง e-Document, สอนงาน BA (IT Helpdesk), Dashboard e-Document แล้วส่งให้หัวหน้า
+7. สลับเป็นหัวหน้า ธนากร → **Team Workforce Intelligence** (งานนอก JD ทีม 38%, Future Capability Gap: PM, Design System) → **รายการรอรับรอง** รับรอง Dashboard และแผนพัฒนา → Readiness เพิ่มเป็น 85%

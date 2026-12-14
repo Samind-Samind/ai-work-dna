@@ -77,6 +77,7 @@ ${b.existingTitles.map((t) => `- ${t}`).join("\n") || "-"}
       ...b.gaps.map((g) => [g.competencyId, g.name]),
       ...b.projects.map((p) => [p.id, p.name]),
       [b.targetPositionId, b.targetPositionTitle],
+      [b.targetJd.id, `JD ${b.targetPositionTitle}`],
     ]);
     const h = (t: unknown) => humanize(String(t ?? ""), dict);
     const items = (raw.items ?? [])

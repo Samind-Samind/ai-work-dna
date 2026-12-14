@@ -863,56 +863,70 @@ AI ไม่ควรบอกว่า:
 
 # 17. Scenario สำหรับ Demo วันแข่งขัน
 
+> ตัวเลขและรายการในบทนี้มาจากผลวิเคราะห์จริงของ Gemini (gemini-2.5-flash-lite) บนข้อมูล Demo ตั้งต้น ตรวจสอบเมื่อ 14 ธ.ค. 2569
+> Reset Demo จะเก็บผลวิเคราะห์และคำแนะนำของ AI ไว้ จึงได้ตัวเลขเดิมทุกครั้ง — ถ้ากด "วิเคราะห์ใหม่ด้วย AI" หรือ "แนะนำใหม่ตาม Gap ล่าสุด" ตัวเลขอาจเปลี่ยนและต้องตรวจบทนี้ใหม่
+> ก่อนขึ้นนำเสนอ: กด Reset Demo แล้วเลือกบทบาท ณัฐธิดา (Business Analyst)
+
 ## ฉาก 1 — ปัญหา
 > “องค์กรรู้ว่าบุคลากรอยู่ตำแหน่งอะไร แต่รู้หรือไม่ว่าเขากำลังทำอะไรจริง?”
 
-## ฉาก 2 — ข้อมูล
+## ฉาก 2 — ข้อมูล (หน้า JD & Competency และ งานและโครงการ)
 แสดง:
-- JD
-- Project
-- Task
-- Work
-- Evidence
+- JD Business Analyst v2.0 (ฉบับที่ใช้งานอยู่) เทียบกับ v1.0
+- Project 5 โครงการ / งาน 17 รายการในรอบ 12 เดือน (819 ชั่วโมง) / Evidence ที่แนบกับงาน
 
-## ฉาก 3 — AI วิเคราะห์
-AI วิเคราะห์งานทั้งหมด
+## ฉาก 3 — AI วิเคราะห์ (หน้า AI Work Mapping)
+AI (Google Gemini) วิเคราะห์ความหมายของงานทั้งหมดเทียบกับ JD ทุกตำแหน่ง — เปิดการ์ด “วางแผนและนำ UAT ข้าม 4 ฝ่าย” ให้เห็นครบ 4 ส่วน:
+AI พบอะไร · เหตุผลอ้างอิงหน้าที่ใน JD · งานและ Evidence ที่ใช้อ้างอิง · ความมั่นใจ — และปุ่มยอมรับ / แก้ไข / ปฏิเสธ (คนเป็นผู้ตัดสิน)
 
-## ฉาก 4 — Wow
+## ฉาก 4 — Wow (หน้างานนอก JD)
 > “31% ของงานในรอบ 12 เดือนมีความเกี่ยวข้องกับงาน / Competency นอก JD ปัจจุบัน”
 
+(5 จาก 16 งาน · 254 จาก 819 ชั่วโมง)
+
 ## ฉาก 5 — Hidden Capability
-AI พบว่างานเหล่านั้นเกี่ยวข้องกับ:
-- Senior BA
-- UX/UI
-- Project Management
+AI พบว่างานนอก JD เหล่านั้นสอดคล้องกับ:
+- Senior Business Analyst — 4 งาน (Wireframe, นำ UAT ข้าม 4 ฝ่าย, กระบวนการอนุมัติการลาระดับองค์กร, Project Plan)
+- Project Manager — 2 งาน
+- UX/UI Designer — 1 งาน (Wireframe 14 หน้าจอ)
+- QA Engineer — 1 งาน (นำ UAT)
 
-## ฉาก 6 — Evidence
+## ฉาก 6 — Evidence (หน้า Capability & Evidence)
 ดู:
-- Wireframe
-- Figma
-- UAT
-- Project Plan
+- Wireframe ระบบจองห้องประชุม (14 หน้าจอ)
+- Figma Prototype ระบบลางาน
+- UAT Report และ Sign-off ระบบลางาน
+- Project Plan ระบบ e-Document
 
-## ฉาก 7 — Career
-> “Senior BA — ความพร้อม 78%”
+## ฉาก 7 — Career (หน้า Career Navigator)
+> “Senior BA — ความพร้อม 81%”
+
+ตำแหน่งอื่นที่เป็นไปได้: UX/UI Designer 73% · Project Manager 65%
+จุดแข็งที่มี Evidence ถึงระดับแล้ว 5 ด้าน: Requirement Analysis, Process Analysis, Stakeholder Communication, UX/UI Design, Testing & UAT
 
 ## ฉาก 8 — Gap
 ขาด:
-- Leadership
-- Project Management
+- Leadership & Coaching (ระดับ 0 → 3 · ยังไม่มีหลักฐาน)
+- Project Management (ระดับ 2 → 3)
+- Data Analysis & Reporting (ระดับ 2 → 3 · มี Dashboard รอหัวหน้ารับรอง)
 
-## ฉาก 9 — Development
-AI พบ Project ใหม่และแนะนำ:
-- Project Planning
-- Weekly Coordination
-- Risk Tracking
+## ฉาก 9 — Development (หน้า AI Development Plan)
+AI ค้นหางานจริงจาก Project ที่กำลังเกิดขึ้น แล้วแนะนำ 1 งานต่อ 1 Gap:
+- Project Management → วางแผนงานและบริหารความเสี่ยงเบื้องต้นของโครงการ e-Document (Project Plan, Risk Register)
+- Leadership & Coaching → ออกแบบแนวทางสอนงาน BA ในทีม สำหรับโครงการ IT Helpdesk รุ่นใหม่ (Training Material, Mentoring Log)
+- Data Analysis & Reporting → วิเคราะห์ข้อมูลและจัดทำ Dashboard ของโครงการ e-Document
 
-## ฉาก 10 — Organization
+ยอมรับทั้ง 3 รายการ → ส่งแผนพัฒนาให้หัวหน้ารับรอง
+
+## ฉาก 10 — Organization (สลับเป็นหัวหน้า ธนากร → Team Workforce Intelligence)
 หัวหน้าเห็น:
-- Capability ทีม
-- Capability Gap
-- Hidden Capability
-- Future Capability
+- Capability ทีม — งานนอก JD เฉลี่ยของทีม 38%, ตาราง Capability 4 คน × 10 Competency
+- Hidden Capability — ณัฐธิดา → Senior Business Analyst, อนุชา → Project Manager
+- Future Capability — โครงการ IT Helpdesk รุ่นใหม่ (ปี 2570) ยังขาด Project Management ระดับ 4 และ Visual Design & Design System ระดับ 3
+- รายการรอรับรอง — รับรอง Dashboard ของณัฐธิดา (ระบบแสดงก่อนว่า Data Analysis 2 → 3) และรับรองแผนพัฒนา
+
+ปิดฉาก: กลับไปหน้า Career Navigator
+> “หลังหัวหน้ารับรองหลักฐาน ความพร้อมสู่ Senior BA เพิ่มจาก 81% เป็น 85% — เหลือ Gap 2 ด้านคือ Leadership และ Project Management ซึ่งมีงานจริงในแผนพัฒนารองรับแล้ว”
 
 ---
 
