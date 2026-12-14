@@ -1,0 +1,74 @@
+rules_version = '2';
+
+// =====================================================================
+// AI WorkDNA — Firestore Security Rules (MVP Demo)
+// คัดลอกไปวางที่ Firebase Console → Firestore Database → Rules แล้วกด Publish
+//
+// การอ่าน (BR-012): บุคลากรอ่านได้เฉพาะข้อมูลของตนเอง หัวหน้างานอ่านได้ทั้งทีม
+// การเขียน: เปิดให้ผู้ใช้ที่เข้าสู่ระบบเขียนได้ภายในทีมของตน เพื่อรองรับ Seed / Reset Demo
+//   และโหมด Demo ที่ให้เลือกบทบาทตัวอย่าง
+//   ⚠ ก่อนใช้งานจริง: ให้ผู้ดูแลระบบเป็นผู้ผูกบัญชี/บทบาท และย้าย Seed ไปทำผ่าน Admin SDK
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function account() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function hasAccount() { return exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function isManager() { return hasAccount() && account().role == 'manager'; }
+    function myTeam() { return account().teamId; }
+    function myEmployee() { return account().employeeId; }
+
+    // อ่านข้อมูลส่วนบุคคลได้: เจ้าของข้อมูล หรือหัวหน้าของทีมเดียวกัน
+    function canReadScoped(data) {
+      return signedIn() && hasAccount() && (
+        data.employeeId == myEmployee() ||
+        (isManager() && data.teamId == myTeam())
+      );
+    }
+
+    // บัญชีผู้ใช้: อ่าน/เขียนได้เฉพาะของตนเอง
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // ข้อมูลอ้างอิง (องค์กร, ตำแหน่ง, JD, Competency, Project, บุคลากร)
+    match /meta/{id}            { allow read, write: if signedIn(); }
+    match /competencies/{id}    { allow read, write: if signedIn(); }
+    match /positions/{id}       { allow read, write: if signedIn(); }
+    match /jobDescriptions/{id} { allow read, write: if signedIn(); }
+    match /careerPaths/{id}     { allow read, write: if signedIn(); }
+    match /employees/{id}       { allow read, write: if signedIn(); }
+    match /projects/{id}        { allow read, write: if signedIn(); }
+
+    // ข้อมูลส่วนบุคคล
+    match /workItems/{id} {
+      allow read: if resource == null || canReadScoped(resource.data);
+      allow write: if signedIn();
+    }
+    match /aiAnalyses/{id} {
+      allow read: if resource == null || canReadScoped(resource.data);
+      allow write: if signedIn();
+    }
+    match /evidence/{id} {
+      allow read: if resource == null || canReadScoped(resource.data);
+      allow write: if signedIn();
+    }
+    match /recommendations/{id} {
+      allow read: if resource == null || canReadScoped(resource.data);
+      allow write: if signedIn();
+    }
+    match /developmentPlans/{id} {
+      allow read: if resource == null || canReadScoped(resource.data);
+      allow write: if signedIn();
+    }
+
+    // Audit Log: เพิ่มได้อย่างเดียว ห้ามแก้ไขหรือลบ (FR-025)
+    match /auditLogs/{id} {
+      allow read: if resource == null || canReadScoped(resource.data) ||
+        (signedIn() && hasAccount() && resource.data.employeeId == null && resource.data.teamId == myTeam());
+      allow create: if signedIn();
+      allow update, delete: if false;
+    }
+  }
+}

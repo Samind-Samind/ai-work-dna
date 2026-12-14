@@ -1,0 +1,213 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Check, ClipboardCheck, Send, Sprout, Trash2, X } from "lucide-react";
+import { useData } from "@/context/DataContext";
+import { readiness } from "@/lib/analysis";
+import { PLAN_STATUS, thDate } from "@/lib/format";
+import { AIDisclaimer, AIExplainCard, Badge, Card, EmptyState, GapStatusBadge, LevelDots, PageHeader, ProgressBar, SubjectBanner } from "@/components/ui";
+import type { PlanItem } from "@/types";
+
+export default function DevelopmentPage() {
+  const { ds, subject, isManager, decideRecommendation, savePlan, submitPlan, reviewPlan } = useData();
+  const plan = subject ? ds.developmentPlans.find((p) => p.employeeId === subject.id && p.targetPositionId === subject.targetPositionId) : undefined;
+  const [items, setItems] = useState<PlanItem[]>([]);
+  const [goal, setGoal] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!dirty) {
+      setItems(plan?.items ?? []);
+      setGoal(plan?.goal ?? "");
+    }
+  }, [plan, dirty]);
+
+  if (!subject) return null;
+  const target = ds.positions.find((p) => p.id === subject.targetPositionId);
+  const r = subject.targetPositionId ? readiness(ds, subject.id, subject.targetPositionId) : null;
+  const recs = ds.recommendations.filter((x) => x.employeeId === subject.id && x.targetPositionId === subject.targetPositionId);
+  const compName = (id: string) => ds.competencies.find((c) => c.id === id)?.name ?? id;
+  const projName = (id: string | null) => ds.projects.find((p) => p.id === id)?.name;
+
+  const run = async (key: string, fn: () => Promise<void>) => {
+    setBusy(key);
+    try {
+      await fn();
+    } finally {
+      setBusy(null);
+    }
+  };
+  const editItem = (i: number, patch: Partial<PlanItem>) => {
+    setItems((s) => s.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
+    setDirty(true);
+  };
+
+  if (!target || !r) {
+    return (
+      <div>
+        <SubjectBanner />
+        <PageHeader code="07 — AI DEVELOPMENT PLAN" title="ฉันควรทำอะไรต่อเพื่อพัฒนาตัวเอง?" />
+        <EmptyState>กรุณาเลือกตำแหน่งเป้าหมายในหน้า Career Navigator ก่อน</EmptyState>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <SubjectBanner />
+      <PageHeader code="07 — AI DEVELOPMENT PLAN" title="ฉันควรทำอะไรต่อเพื่อพัฒนาตัวเอง?" subtitle={`AI ค้นหา “งานจริง” ที่ช่วยปิด Capability Gap สู่ตำแหน่ง ${target.title}`} />
+      <AIDisclaimer className="mb-6" />
+
+      <Card title={`Capability Gap สู่ ${target.title}`} icon={<Sprout className="h-4 w-4 text-rose-600" />} className="mb-6">
+        <div className="grid gap-3 md:grid-cols-3">
+          {r.gaps.length === 0 && <div className="text-sm text-emerald-700">ไม่พบช่องว่าง — ทุก Competency มี Evidence ถึงระดับที่คาดหวัง</div>}
+          {r.gaps.map((g) => (
+            <div key={g.competencyId} className="rounded-lg border border-slate-200 p-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="text-sm font-medium text-navy">{compName(g.competencyId)}</div>
+                <GapStatusBadge status={g.status} />
+              </div>
+              <LevelDots level={g.current} potential={g.potential} target={g.required} />
+              <div className="mt-1 text-xs text-slate-500">ระดับ {g.current} → เป้าหมาย {g.required}</div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <div className="grid gap-6 xl:grid-cols-5">
+        <div className="space-y-4 xl:col-span-3">
+          <h2 className="text-base font-semibold text-navy">งานที่ AI แนะนำ</h2>
+          {recs.length === 0 && <EmptyState>ยังไม่มีคำแนะนำสำหรับตำแหน่งเป้าหมายนี้</EmptyState>}
+          {recs.map((rec) => (
+            <AIExplainCard
+              key={rec.id}
+              title={rec.title}
+              tone={rec.status === "accepted" ? "emerald" : rec.status === "rejected" ? "rose" : "blue"}
+              confidence={rec.confidence}
+              modelVersion={rec.modelVersion}
+              defaultOpen={rec.status === "suggested"}
+              headerRight={
+                <>
+                  {rec.competencyIds.map((c) => <Badge key={c} tone="rose">{compName(c)}</Badge>)}
+                  <Badge tone="slate">{rec.difficulty}</Badge>
+                </>
+              }
+              found={
+                <div className="space-y-1.5">
+                  <p>{rec.found}</p>
+                  <p className="text-xs text-slate-500">{rec.description}</p>
+                  {rec.projectId && <p className="text-xs">Project: <b>{projName(rec.projectId)}</b></p>}
+                </div>
+              }
+              reasoning={
+                <div className="space-y-1.5">
+                  <p>{rec.reasoning}</p>
+                  <p className="text-xs"><span className="text-slate-500">ผลลัพธ์ที่คาด:</span> {rec.expectedOutcome}</p>
+                  <div className="flex flex-wrap gap-1">
+                    <span className="text-xs text-slate-500">Evidence ที่ควรสร้าง:</span>
+                    {rec.evidenceToCreate.map((e) => <Badge key={e} tone="blue">{e}</Badge>)}
+                  </div>
+                </div>
+              }
+              works={r.rows.filter((row) => rec.competencyIds.includes(row.competencyId)).flatMap((row) => row.cap?.works ?? [])}
+              evidence={r.rows.filter((row) => rec.competencyIds.includes(row.competencyId)).flatMap((row) => row.cap?.approvedEvidence ?? [])}
+            >
+              {rec.status === "suggested" ? (
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <span className="mr-auto text-xs text-slate-500">ตัดสินใจโดยบุคลากร / หัวหน้างาน</span>
+                  <button className="btn-danger px-2.5 py-1.5 text-xs" disabled={!!busy} onClick={() => run(rec.id, () => decideRecommendation(rec.id, false))}>
+                    <X className="h-3.5 w-3.5" /> ปฏิเสธ
+                  </button>
+                  <button className="btn-success px-2.5 py-1.5 text-xs" disabled={!!busy} onClick={() => run(rec.id, () => decideRecommendation(rec.id, true))}>
+                    <Check className="h-3.5 w-3.5" /> ยอมรับและเพิ่มเข้าแผน
+                  </button>
+                </div>
+              ) : (
+                <div className="text-xs text-slate-500">
+                  {rec.status === "accepted" ? "ยอมรับแล้ว — อยู่ในแผนพัฒนา" : "ปฏิเสธแล้ว"} {rec.decidedAt && `· ${thDate(rec.decidedAt)}`}
+                </div>
+              )}
+            </AIExplainCard>
+          ))}
+        </div>
+
+        <div className="xl:col-span-2">
+          <div className="sticky top-20">
+            <Card
+              title="แผนพัฒนาของฉัน"
+              icon={<ClipboardCheck className="h-4 w-4 text-royal" />}
+              right={plan && <Badge tone={plan.status === "approved" ? "emerald" : plan.status === "submitted" ? "amber" : plan.status === "returned" ? "rose" : "slate"}>{PLAN_STATUS[plan.status]}</Badge>}
+            >
+              {!plan && items.length === 0 ? (
+                <EmptyState>ยอมรับคำแนะนำของ AI เพื่อเริ่มสร้างแผนพัฒนา</EmptyState>
+              ) : (
+                <div className="space-y-4">
+                  <div>
+                    <label className="label">เป้าหมาย</label>
+                    <input className="input" value={goal} onChange={(e) => { setGoal(e.target.value); setDirty(true); }} />
+                  </div>
+                  {items.map((it, i) => (
+                    <div key={i} className="rounded-lg border border-slate-200 p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="text-sm font-medium text-navy">{it.title}</div>
+                        <button className="text-slate-400 hover:text-rose-600" aria-label="ลบรายการ" onClick={() => { setItems((s) => s.filter((_, idx) => idx !== i)); setDirty(true); }}>
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <div className="mt-2 grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="label">Competency</label>
+                          <select className="input px-2 py-1 text-xs" value={it.competencyId} onChange={(e) => editItem(i, { competencyId: e.target.value })}>
+                            {ds.competencies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="label">ระดับเป้าหมาย</label>
+                          <select className="input px-2 py-1 text-xs" value={it.targetLevel} onChange={(e) => editItem(i, { targetLevel: Number(e.target.value) })}>
+                            {[1, 2, 3, 4, 5].map((l) => <option key={l} value={l}>{l}</option>)}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="label">กำหนดเสร็จ</label>
+                          <input type="date" className="input px-2 py-1 text-xs" value={it.dueDate} onChange={(e) => editItem(i, { dueDate: e.target.value })} />
+                        </div>
+                      </div>
+                      <div className="mt-2">
+                        <label className="label">ความคืบหน้า {it.progress}%</label>
+                        <input type="range" min={0} max={100} step={10} value={it.progress} onChange={(e) => editItem(i, { progress: Number(e.target.value) })} className="w-full accent-royal" />
+                        <ProgressBar value={it.progress} tone="emerald" />
+                      </div>
+                    </div>
+                  ))}
+                  {dirty && (
+                    <button className="btn-primary w-full" disabled={!!busy} onClick={() => run("save", async () => { await savePlan({ id: plan?.id, goal, items }); setDirty(false); })}>
+                      บันทึกการแก้ไขแผน
+                    </button>
+                  )}
+                  {plan && !dirty && (plan.status === "draft" || plan.status === "returned") && !isManager && (
+                    <button className="btn-primary w-full" disabled={!!busy} onClick={() => run("submit", () => submitPlan(plan.id))}>
+                      <Send className="h-4 w-4" /> ส่งให้หัวหน้ารับรอง
+                    </button>
+                  )}
+                  {plan?.managerNote && <div className="rounded bg-slate-50 p-2 text-xs text-slate-600">ความเห็นหัวหน้า: {plan.managerNote}</div>}
+                  {plan && isManager && plan.status === "submitted" && (
+                    <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                      <div className="text-xs font-medium text-amber-900">รอการรับรองจากคุณ</div>
+                      <textarea className="input" rows={2} placeholder="ความเห็นของหัวหน้างาน" value={note} onChange={(e) => setNote(e.target.value)} />
+                      <div className="flex justify-end gap-2">
+                        <button className="btn-danger text-xs" onClick={() => run("rev", () => reviewPlan(plan.id, false, note))}>ส่งกลับให้แก้ไข</button>
+                        <button className="btn-success text-xs" onClick={() => run("rev", () => reviewPlan(plan.id, true, note))}>รับรองแผนพัฒนา</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </Card>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
