@@ -4,11 +4,12 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  runTransaction,
   setDoc,
   writeBatch,
   type Firestore,
 } from "firebase/firestore";
-import { SEED_VERSION, seedCollections, type SeedCollectionName } from "@/data/seedData";
+import { SEED_VERSION, expectedAnalyses, expectedRecommendations, seedCollections, type SeedCollectionName } from "@/data/seedData";
 
 export const COL = {
   users: "users",
@@ -49,9 +50,26 @@ export const REFERENCE_COLLECTIONS = [
 
 const META_DOC = "seed";
 
-export async function isSeeded(db: Firestore): Promise<boolean> {
+/** none = ยังไม่เคย seed, outdated = seed รุ่นเก่า, current = เป็นรุ่นปัจจุบันแล้ว */
+export async function seedState(db: Firestore): Promise<"none" | "outdated" | "current"> {
   const snap = await getDoc(doc(db, COL.meta, META_DOC));
-  return snap.exists() && snap.data()?.version === SEED_VERSION;
+  if (!snap.exists()) return "none";
+  return snap.data()?.version === SEED_VERSION ? "current" : "outdated";
+}
+
+/**
+ * เตรียมข้อมูลตั้งต้น: seed ครั้งแรก หรืออัปเกรดจากรุ่นเก่า
+ * seed-v1 เคยเก็บผล AI สำเร็จรูปไว้ใน Firestore — ลบออกเพื่อให้ AI จริงวิเคราะห์ใหม่
+ */
+export async function ensureSeed(db: Firestore) {
+  const state = await seedState(db);
+  if (state === "current") return;
+  if (state === "outdated") {
+    await deleteDocs(db, COL.aiAnalyses, expectedAnalyses.map((a) => a.id));
+    await deleteDocs(db, COL.recommendations, expectedRecommendations.map((r) => r.id));
+  }
+  // Audit Log แก้ไขไม่ได้ (append-only) จึงเขียน log ตั้งต้นเฉพาะการ seed ครั้งแรก
+  await writeSeed(db, { includeAudit: state === "none" });
 }
 
 /** เขียน seed ทั้งหมดลง Firestore (ทับเอกสารเดิมที่มี id เดียวกัน) */
@@ -80,6 +98,49 @@ export async function deleteDocs(db: Firestore, col: string, ids: string[]) {
     const batch = writeBatch(db);
     ids.slice(i, i + 400).forEach((id) => batch.delete(doc(db, col, id)));
     await batch.commit();
+  }
+}
+
+const CLAIM_MS = 90 * 1000;
+
+/**
+ * จองงานที่จะส่งให้ AI วิเคราะห์ (กันหลายหน้าต่าง/หลายผู้ใช้เรียก AI ซ้ำงานเดียวกันพร้อมกัน)
+ * คืนเฉพาะ id ที่จองสำเร็จ — การจองหมดอายุใน 90 วินาที (กรณีหน้าต่างถูกปิดกลางคัน)
+ * force = ผู้ใช้กดวิเคราะห์ใหม่เอง: จองทับได้เสมอ
+ */
+export async function claimAiWork(db: Firestore, ids: string[], force = false): Promise<string[]> {
+  if (!ids.length) return [];
+  try {
+    return await runTransaction(db, async (tx) => {
+      const ref = doc(db, COL.meta, "aiClaims");
+      const snap = await tx.get(ref);
+      const now = Date.now();
+      const claims = Object.fromEntries(
+        Object.entries((snap.data()?.claims ?? {}) as Record<string, number>).filter(([, t]) => now - t < CLAIM_MS),
+      );
+      const mine = force ? ids : ids.filter((id) => !claims[id]);
+      mine.forEach((id) => (claims[id] = now));
+      tx.set(ref, { claims });
+      return mine;
+    });
+  } catch {
+    return ids; // จองไม่ได้ (เช่น เครือข่ายขัดข้อง) — ทำงานต่อได้ ผลลัพธ์ใช้ id เดิมจึงไม่ซ้ำซ้อน
+  }
+}
+
+/** ปลดการจองเมื่อวิเคราะห์เสร็จ (สำเร็จหรือไม่ก็ตาม) */
+export async function releaseAiWork(db: Firestore, ids: string[]) {
+  if (!ids.length) return;
+  try {
+    await runTransaction(db, async (tx) => {
+      const ref = doc(db, COL.meta, "aiClaims");
+      const snap = await tx.get(ref);
+      const claims = { ...((snap.data()?.claims ?? {}) as Record<string, number>) };
+      ids.forEach((id) => delete claims[id]);
+      tx.set(ref, { claims });
+    });
+  } catch {
+    /* หมดอายุเองใน 90 วินาที */
   }
 }
 

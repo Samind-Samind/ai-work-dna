@@ -21,6 +21,7 @@ import { useData } from "@/context/DataContext";
 import { EVIDENCE_STATUS, REVIEW_STATUS, thDate } from "@/lib/format";
 import { GAP_LABEL, type GapStatus } from "@/lib/analysis";
 import type { Evidence, EvidenceStatus, ReviewStatus, WorkItem } from "@/types";
+import { ModelTag } from "./AiStatusBar";
 
 export function cn(...c: (string | number | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -288,7 +289,11 @@ export function AIExplainCard({
               ข้อมูลยังไม่เพียงพอ ระบบจะยังไม่นำผลนี้ไปใช้ยืนยันระดับความสามารถจนกว่าจะมี Evidence ที่ได้รับการรับรอง
             </div>
           )}
-          {modelVersion && <div className="text-[11px] text-slate-400 md:col-span-2">รุ่น AI: {modelVersion}</div>}
+          {modelVersion && (
+            <div className="md:col-span-2">
+              <ModelTag modelVersion={modelVersion} />
+            </div>
+          )}
         </div>
       )}
       {children && <div className="mt-3 border-t border-slate-100 pt-3">{children}</div>}

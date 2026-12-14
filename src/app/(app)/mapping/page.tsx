@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Loader2, RefreshCw } from "lucide-react";
 import { useData } from "@/context/DataContext";
 import { activeJd, analysisOf, evidenceOf, worksOf } from "@/lib/analysis";
 import { WORK_TYPE } from "@/lib/format";
@@ -9,7 +10,7 @@ import { AIDisclaimer, AIExplainCard, Badge, EmptyState, LevelDots, PageHeader, 
 type F = "all" | "pending" | "out" | "in";
 
 export default function MappingPage() {
-  const { ds, subject, reviewAnalysis } = useData();
+  const { ds, subject, reviewAnalysis, reanalyzeWorks, aiStatus, aiJob } = useData();
   const [f, setF] = useState<F>("all");
   if (!subject) return null;
   const jd = activeJd(ds, subject.positionId);
@@ -18,7 +19,11 @@ export default function MappingPage() {
   const comp = (id: string) => ds.competencies.find((c) => c.id === id);
   const resp = (id: string) => jd?.responsibilities.find((r) => r.id === id);
 
-  const rows = worksOf(ds, subject.id)
+  const allWorks = worksOf(ds, subject.id);
+  // วิเคราะห์ใหม่เฉพาะงานที่ยังไม่มีคนตรวจสอบ (ผลที่คนยอมรับ/แก้ไขแล้วไม่ถูกเขียนทับ)
+  const redoIds = allWorks.filter((w) => analysisOf(ds, w.id)?.reviewStatus !== "accepted" && analysisOf(ds, w.id)?.reviewStatus !== "edited").map((w) => w.id);
+  const waiting = allWorks.filter((w) => !analysisOf(ds, w.id)).length;
+  const rows = allWorks
     .map((w) => ({ w, a: analysisOf(ds, w.id) }))
     .filter((x) => x.a)
     .sort((x, y) => y.w.startDate.localeCompare(x.w.startDate))
@@ -33,7 +38,7 @@ export default function MappingPage() {
         subtitle={`เปรียบเทียบความหมายของงานกับ ${jd ? `JD ${pos?.title} v${jd.version} (ฉบับที่ใช้งานอยู่)` : "JD ปัจจุบัน"} และ JD ตำแหน่งอื่นในองค์กร`}
       />
       <AIDisclaimer className="mb-4" />
-      <div className="mb-4 flex flex-wrap gap-1.5">
+      <div className="mb-4 flex flex-wrap items-center gap-1.5">
         {([
           ["all", "ทั้งหมด"],
           ["pending", "รอตรวจสอบ"],
@@ -44,10 +49,19 @@ export default function MappingPage() {
             {label}
           </button>
         ))}
+        <button
+          className="btn-outline ml-auto text-xs"
+          disabled={!aiStatus?.configured || !!aiJob?.running || redoIds.length === 0}
+          title={aiStatus?.configured ? `วิเคราะห์ใหม่ ${redoIds.length} งานที่ยังไม่มีคนยอมรับผล` : "ต้องเชื่อมต่อ Gemini ก่อน"}
+          onClick={() => reanalyzeWorks(redoIds)}
+        >
+          {aiJob?.running && aiJob.kind === "analyze" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+          วิเคราะห์ใหม่ด้วย AI
+        </button>
       </div>
 
       <div className="space-y-4">
-        {rows.length === 0 && <EmptyState>ไม่มีรายการ</EmptyState>}
+        {rows.length === 0 && <EmptyState>{waiting ? `AI กำลังวิเคราะห์งาน ${waiting} รายการ...` : "ไม่มีรายการ"}</EmptyState>}
         {rows.map(({ w, a }) => {
           const an = a!;
           return (

@@ -12,7 +12,7 @@ import {
 import { onAuthStateChanged, signInWithPopup, signOut as fbSignOut, type User } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, query, setDoc, where } from "firebase/firestore";
 import { firebaseAuth, firebaseConfigured, firestore, googleProvider } from "@/lib/firebase";
-import { COL, isSeeded, newId, writeSeed } from "@/lib/db";
+import { COL, ensureSeed, newId } from "@/lib/db";
 import type { AuditLog, Employee, UserAccount } from "@/types";
 
 export type AuthStatus = "loading" | "signed-out" | "preparing" | "needs-persona" | "ready" | "error";
@@ -72,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       const db = firestore();
-      if (!(await isSeeded(db))) await writeSeed(db, { includeAudit: true });
+      await ensureSeed(db);
 
       const email = (u.email ?? "").toLowerCase();
       const userRef = doc(db, COL.users, u.uid);

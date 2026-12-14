@@ -22,6 +22,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { Badge, Modal, cn } from "./ui";
+import { AiStatusBar } from "./AiStatusBar";
 
 type NavItem = { href: string; label: string; code?: string; icon: typeof Users };
 
@@ -194,7 +195,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">
+          <AiStatusBar />
+          {children}
+        </main>
       </div>
 
       <Modal open={confirmReset} onClose={() => setConfirmReset(false)} title="คืนค่าข้อมูล Demo">

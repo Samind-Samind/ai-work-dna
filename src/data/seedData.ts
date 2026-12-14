@@ -20,7 +20,9 @@ import type {
   WorkItem,
 } from "@/types";
 
-export const SEED_VERSION = "seed-v1";
+export const SEED_VERSION = "seed-v2";
+/** รุ่นของ "ผลที่คาดหวัง" ที่ผู้ออกแบบ Demo เตรียมไว้ — ใช้ประเมินความแม่นยำของ AI เท่านั้น ไม่ได้บันทึกลง Firestore */
+export const EXPECTED_VERSION = "expected-v1";
 export const DEMO_TEAM_ID = "T-IT01";
 
 /** ช่วงเวลาวิเคราะห์ "รอบ 12 เดือน" — กำหนดตายตัวเพื่อให้ Demo ได้ผลเหมือนเดิมทุกครั้ง */
@@ -350,7 +352,7 @@ export const projects: Project[] = [
       { name: "พัฒนาระบบ", plannedDate: "2026-12-15", actualDate: null, done: false },
       { name: "ขึ้นระบบจริง", plannedDate: "2027-01-31", actualDate: null, done: false },
     ],
-    issues: ["ผู้จัดการโครงการเดิมลาคลอด ทีมต้องช่วยจัดทำแผนงานชั่วคราว"],
+    issues: ["ผู้จัดการโครงการเดิมย้ายไปรับผิดชอบโครงการอื่น ทีมต้องช่วยจัดทำแผนงานชั่วคราว"],
     requiredCompetencies: [{ competencyId: "C-PM", level: 3 }, { competencyId: "C-REQ", level: 3 }, { competencyId: "C-DEV", level: 4 }],
   },
   {
@@ -399,17 +401,18 @@ type Ev = { type: string; title: string; description: string; link: string; date
 const SEED_AT = "2026-12-01T09:00:00.000Z";
 
 export const workItems: WorkItem[] = [];
-export const workAnalyses: WorkAnalysis[] = [];
+/** ผลวิเคราะห์ที่คาดหวัง (ground truth สำหรับ AI Evaluation) — ผลจริงในระบบมาจาก Gemini */
+export const expectedAnalyses: WorkAnalysis[] = [];
 export const evidence: Evidence[] = [];
 
 function add(w: W, a: A, evs: Ev[] = []) {
   workItems.push({ teamId: DEMO_TEAM_ID, links: [], note: "", createdAt: SEED_AT, createdBy: "seed", ...w });
-  workAnalyses.push({
+  expectedAnalyses.push({
     id: `AN-${w.id}`,
     workItemId: w.id,
     employeeId: w.employeeId,
     teamId: DEMO_TEAM_ID,
-    modelVersion: SEED_VERSION,
+    modelVersion: EXPECTED_VERSION,
     createdAt: SEED_AT,
     currentJdId: a.jd,
     currentJdAlignment: a.align,
@@ -606,7 +609,8 @@ add(
 // ---------------------------------------------------------------------
 // AI Development Recommendations (FR-016) — ณัฐธิดา → Senior BA
 // ---------------------------------------------------------------------
-export const recommendations: Recommendation[] = [
+/** ตัวอย่างคำแนะนำที่คาดหวัง (ใช้ประเมินคุณภาพคำแนะนำของ AI) — คำแนะนำจริงในระบบมาจาก Gemini */
+export const expectedRecommendations: Recommendation[] = [
   {
     id: "REC-001", employeeId: "E001", teamId: DEMO_TEAM_ID, targetPositionId: "P-SBA", competencyIds: ["C-PM"], projectId: "PRJ-05",
     title: "รับผิดชอบจัดทำ Project Plan โครงการ IT Helpdesk รุ่นใหม่",
@@ -614,7 +618,7 @@ export const recommendations: Recommendation[] = [
     difficulty: "ปานกลาง", expectedOutcome: "ยกระดับ Project Management จากระดับ 1 ไประดับ 2–3", evidenceToCreate: ["Project Plan", "Timeline / Milestone"],
     found: "พบโครงการใหม่ PRJ-05 ที่ต้องการ Project Management ระดับ 4 ยังไม่มีผู้ประสานงานโครงการ และทีมยังไม่มีผู้ที่มีหลักฐานถึงระดับนี้",
     reasoning: "Competency Project Management ยังห่างจากระดับที่ JD Senior BA คาดหวัง 2 ระดับ และมีหลักฐานเดิมเพียง 1 รายการ (Project Plan e-Document) งานนี้ต่อยอดจากประสบการณ์เดิมได้โดยตรง",
-    confidence: 84, modelVersion: SEED_VERSION, status: "suggested", decidedAt: null,
+    confidence: 84, modelVersion: EXPECTED_VERSION, status: "suggested", decidedAt: null,
   },
   {
     id: "REC-002", employeeId: "E001", teamId: DEMO_TEAM_ID, targetPositionId: "P-SBA", competencyIds: ["C-LEAD", "C-PM"], projectId: "PRJ-05",
@@ -623,7 +627,7 @@ export const recommendations: Recommendation[] = [
     difficulty: "ปานกลาง", expectedOutcome: "สร้างหลักฐานด้าน Leadership และการติดตามโครงการ", evidenceToCreate: ["Meeting Minutes", "Action Log"],
     found: "ยังไม่พบหลักฐานด้าน Leadership & Coaching ในงานทั้งหมด",
     reasoning: "การนำประชุมเป็นงานจริงที่สร้างหลักฐานได้ทั้ง Leadership และ Project Management และต่อยอดจากจุดแข็งด้าน Stakeholder Communication (ระดับ 4) ที่มีอยู่แล้ว",
-    confidence: 80, modelVersion: SEED_VERSION, status: "suggested", decidedAt: null,
+    confidence: 80, modelVersion: EXPECTED_VERSION, status: "suggested", decidedAt: null,
   },
   {
     id: "REC-003", employeeId: "E001", teamId: DEMO_TEAM_ID, targetPositionId: "P-SBA", competencyIds: ["C-PM"], projectId: "PRJ-05",
@@ -632,7 +636,7 @@ export const recommendations: Recommendation[] = [
     difficulty: "ปานกลาง", expectedOutcome: "เพิ่มหลักฐานด้านการบริหารความเสี่ยง ซึ่งยังไม่พบในงานเดิม", evidenceToCreate: ["Risk Register"],
     found: "JD Senior BA (SBA-R7) ระบุการติดตามความเสี่ยงโครงการ แต่ยังไม่พบหลักฐานด้านนี้",
     reasoning: "งานเดิมด้าน Project Management มีเพียงการจัดทำแผน ยังขาดการบริหารความเสี่ยงซึ่งเป็นตัวบ่งชี้ของระดับ 3",
-    confidence: 78, modelVersion: SEED_VERSION, status: "suggested", decidedAt: null,
+    confidence: 78, modelVersion: EXPECTED_VERSION, status: "suggested", decidedAt: null,
   },
   {
     id: "REC-004", employeeId: "E001", teamId: DEMO_TEAM_ID, targetPositionId: "P-SBA", competencyIds: ["C-LEAD"], projectId: null,
@@ -641,7 +645,7 @@ export const recommendations: Recommendation[] = [
     difficulty: "ท้าทาย", expectedOutcome: "สร้างหลักฐาน Leadership & Coaching ระดับ 2–3", evidenceToCreate: ["Mentoring Log", "Training Material"],
     found: "JD Senior BA (SBA-R8) กำหนดให้สอนงาน BA ในทีม และยังไม่พบหลักฐานด้านนี้",
     reasoning: "ณัฐธิดามีจุดแข็งด้าน Requirement (ระดับ 4) และ UAT (ระดับ 3) ซึ่งเหมาะกับการถ่ายทอด และเป็นวิธีสร้างหลักฐาน Leadership จากงานจริง",
-    confidence: 74, modelVersion: SEED_VERSION, status: "suggested", decidedAt: null,
+    confidence: 74, modelVersion: EXPECTED_VERSION, status: "suggested", decidedAt: null,
   },
   {
     id: "REC-005", employeeId: "E001", teamId: DEMO_TEAM_ID, targetPositionId: "P-SBA", competencyIds: ["C-DATA"], projectId: "PRJ-05",
@@ -650,14 +654,13 @@ export const recommendations: Recommendation[] = [
     difficulty: "ง่าย", expectedOutcome: "ยืนยันระดับ Data Analysis ระดับ 3 เพิ่มเติม", evidenceToCreate: ["Dashboard", "KPI Definition"],
     found: "Data Analysis อยู่ระดับ 2 จาก Evidence ที่รับรองแล้ว และมี Dashboard 1 รายการรอรับรอง",
     reasoning: "งานนี้ใกล้เคียงกับงาน Dashboard การใช้ห้องประชุมที่ทำแล้ว จึงมีโอกาสสำเร็จสูงและสร้างหลักฐานได้เร็ว",
-    confidence: 82, modelVersion: SEED_VERSION, status: "suggested", decidedAt: null,
+    confidence: 82, modelVersion: EXPECTED_VERSION, status: "suggested", decidedAt: null,
   },
 ];
 
 export const developmentPlans: DevelopmentPlan[] = [];
 
 export const auditLogs: AuditLog[] = [
-  { id: "LOG-SEED-1", teamId: DEMO_TEAM_ID, employeeId: "E001", actorUid: "system", actorName: "AI WorkDNA", action: "AI วิเคราะห์งาน", target: "งานของณัฐธิดา 17 รายการ", detail: "สร้างผลวิเคราะห์ Work Mapping จากข้อมูลงานและ Evidence", modelVersion: SEED_VERSION, result: "info", at: SEED_AT },
   { id: "LOG-SEED-2", teamId: DEMO_TEAM_ID, employeeId: "E001", actorUid: "seed-E002", actorName: "ธนากร สมมุติ", action: "รับรอง Evidence", target: "UAT Report และ Sign-off ระบบลางาน", detail: "สถานะ: รอรับรอง → รับรองแล้ว", modelVersion: null, result: "approved", at: "2026-08-05T10:00:00.000Z" },
 ];
 
@@ -670,9 +673,7 @@ export const seedCollections = {
   employees,
   projects,
   workItems,
-  aiAnalyses: workAnalyses,
   evidence,
-  recommendations,
   developmentPlans,
   auditLogs,
 } as const;

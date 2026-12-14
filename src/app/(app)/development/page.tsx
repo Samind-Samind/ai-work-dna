@@ -1,15 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, ClipboardCheck, Send, Sprout, Trash2, X } from "lucide-react";
+import { Check, ClipboardCheck, Loader2, Send, Sparkles, Sprout, Trash2, X } from "lucide-react";
 import { useData } from "@/context/DataContext";
 import { readiness } from "@/lib/analysis";
 import { PLAN_STATUS, thDate } from "@/lib/format";
 import { AIDisclaimer, AIExplainCard, Badge, Card, EmptyState, GapStatusBadge, LevelDots, PageHeader, ProgressBar, SubjectBanner } from "@/components/ui";
 import type { PlanItem } from "@/types";
 
+/** บุคลากร+ตำแหน่งเป้าหมายที่ขอคำแนะนำอัตโนมัติไปแล้วในรอบการใช้งานนี้ */
+const autoRequested = new Set<string>();
+
 export default function DevelopmentPage() {
-  const { ds, subject, isManager, decideRecommendation, savePlan, submitPlan, reviewPlan } = useData();
+  const { ds, loading, subject, isManager, decideRecommendation, savePlan, submitPlan, reviewPlan, aiStatus, aiJob, generateRecommendations } = useData();
   const plan = subject ? ds.developmentPlans.find((p) => p.employeeId === subject.id && p.targetPositionId === subject.targetPositionId) : undefined;
   const [items, setItems] = useState<PlanItem[]>([]);
   const [goal, setGoal] = useState("");
@@ -23,6 +26,21 @@ export default function DevelopmentPage() {
       setGoal(plan?.goal ?? "");
     }
   }, [plan, dirty]);
+
+  // ขอคำแนะนำจาก AI อัตโนมัติเมื่อยังไม่มีคำแนะนำสำหรับตำแหน่งเป้าหมาย
+  const recCount = subject ? ds.recommendations.filter((x) => x.employeeId === subject.id && x.targetPositionId === subject.targetPositionId).length : 0;
+  useEffect(() => {
+    if (loading || !subject?.targetPositionId || !aiStatus?.configured || aiJob?.running) return;
+    const key = `${subject.id}:${subject.targetPositionId}`;
+    // มีคำแนะนำแล้ว: ล้างเครื่องหมาย เพื่อให้ขอใหม่ได้ถ้าคำแนะนำถูกล้าง (เช่น Reset Demo) — ถ้าขอแล้วล้มเหลวจะไม่ขอซ้ำอัตโนมัติ
+    if (recCount > 0) {
+      autoRequested.delete(key);
+      return;
+    }
+    if (autoRequested.has(key)) return;
+    autoRequested.add(key);
+    generateRecommendations(subject.id, subject.targetPositionId);
+  }, [loading, subject, aiStatus, aiJob?.running, recCount, generateRecommendations]);
 
   if (!subject) return null;
   const target = ds.positions.find((p) => p.id === subject.targetPositionId);
@@ -78,8 +96,27 @@ export default function DevelopmentPage() {
 
       <div className="grid gap-6 xl:grid-cols-5">
         <div className="space-y-4 xl:col-span-3">
-          <h2 className="text-base font-semibold text-navy">งานที่ AI แนะนำ</h2>
-          {recs.length === 0 && <EmptyState>ยังไม่มีคำแนะนำสำหรับตำแหน่งเป้าหมายนี้</EmptyState>}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-navy">งานที่ AI แนะนำ</h2>
+            <button
+              className="btn-outline text-xs"
+              disabled={!aiStatus?.configured || !!aiJob?.running || r.gaps.length === 0}
+              title={!aiStatus?.configured ? "ต้องเชื่อมต่อ Gemini ก่อน" : undefined}
+              onClick={() => generateRecommendations(subject.id, target.id)}
+            >
+              {aiJob?.running && aiJob.kind === "recommend" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+              {recs.length ? "ให้ AI แนะนำงานเพิ่ม" : "ให้ AI แนะนำงาน"}
+            </button>
+          </div>
+          {recs.length === 0 && (
+            <EmptyState>
+              {aiJob?.running && aiJob.kind === "recommend"
+                ? "AI กำลังค้นหางานจริงที่ช่วยปิด Capability Gap..."
+                : aiStatus?.configured
+                  ? "ยังไม่มีคำแนะนำสำหรับตำแหน่งเป้าหมายนี้"
+                  : "ต้องเชื่อมต่อ Gemini ก่อนจึงจะขอคำแนะนำงานพัฒนาได้"}
+            </EmptyState>
+          )}
           {recs.map((rec) => (
             <AIExplainCard
               key={rec.id}

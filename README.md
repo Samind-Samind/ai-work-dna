@@ -28,8 +28,12 @@ Next.js 14 (App Router) · TypeScript · Tailwind CSS · Lucide · Recharts · F
 - หากต้องการให้ Gmail จริงผูกกับตัวละคร ให้แก้ `email` ใน `src/data/seedData.ts` แล้วกด **Reset Demo**
 
 ## ผล AI ในรอบนี้
-- ผลวิเคราะห์งานเดิมเป็นข้อมูลที่เตรียมไว้ใน `src/data/seedData.ts` (`modelVersion: seed-v1`)
-- งานที่เพิ่มใหม่ใช้ตัววิเคราะห์เบื้องต้น (`seed-v1-rule`) ใน `src/lib/aiService.ts` — จุดเดียวที่จะเปลี่ยนไปใช้ AI จริงในรอบถัดไป
+- ใช้ **Google Gemini** จริง (ค่าเริ่มต้น `gemini-2.5-flash`, เปลี่ยนได้ด้วย `GEMINI_MODEL`) ผ่าน API route ฝั่ง server: `/api/ai/analyze-work`, `/api/ai/recommend`, `/api/ai/status`
+- ตั้งค่า `GEMINI_API_KEY` ได้ 2 แบบ: key ของ Google AI Studio (ขึ้นต้น `AIza`) หรือ key ของ OpenRouter (ขึ้นต้น `sk-or-`) ซึ่งจะเรียกโมเดล `google/<GEMINI_MODEL>` ผ่าน OpenRouter — ใน `.env.local` แล้ว **เริ่ม dev server ใหม่** — ห้ามใช้ prefix `NEXT_PUBLIC_`
+- เมื่อเข้าสู่ระบบ ระบบจะส่งงานที่ยังไม่มีผลวิเคราะห์ให้ Gemini อัตโนมัติ (ครั้งละ 6 งาน) และขอคำแนะนำงานพัฒนาเมื่อเปิดหน้า AI Development Plan
+- ผล AI เก็บใน Firestore (`aiAnalyses`, `recommendations`) พร้อมชื่อโมเดล — **Reset Demo** จะคืนสถานะการตรวจสอบผลวิเคราะห์งานเป็น "รอตรวจ" โดยไม่เรียก AI ซ้ำ และล้างคำแนะนำงานพัฒนาเพื่อให้ AI แนะนำใหม่จาก Gap ตั้งต้น ถ้าต้องการผลใหม่ให้กด "วิเคราะห์ใหม่ด้วย AI" ในหน้า AI Work Mapping
+- ถ้ายังไม่ได้ตั้งค่าหรือเรียก Gemini ไม่ได้ ระบบใช้ตัววิเคราะห์สำรองแบบกฎ (`rule-fallback`) และแสดงแถบแจ้งเตือน — เมื่อเชื่อม Gemini ได้แล้ว ผลสำรองที่ยังไม่มีคนตรวจจะถูกวิเคราะห์ใหม่ด้วย Gemini อัตโนมัติ
+- ผลวิเคราะห์ที่เตรียมไว้ใน `src/data/seedData.ts` (`expectedAnalyses`) ใช้เป็นผลที่คาดหวังสำหรับประเมินความแม่นยำของ AI เท่านั้น ตัวเลขใน Demo จึงอาจต่างจากเดิมเล็กน้อยตามผลของ Gemini
 - ตัวเลขสรุป (% งานนอก JD, Career Readiness, Gap) คำนวณจากข้อมูลจริงใน `src/lib/analysis.ts` เช่น หัวหน้ารับรอง Evidence Dashboard แล้ว Readiness สู่ Senior BA เปลี่ยนจาก 78% เป็น 81%
 
 ## ลำดับ Demo แนะนำ (ตาม Scenario ข้อ 17)

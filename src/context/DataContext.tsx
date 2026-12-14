@@ -6,13 +6,14 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { collection, doc, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 import { firestore } from "@/lib/firebase";
-import { COL, REFERENCE_COLLECTIONS, SCOPED_COLLECTIONS, deleteDocs, newId, seedIds, writeSeed } from "@/lib/db";
-import { analyzeWorkItem } from "@/lib/aiService";
+import { COL, REFERENCE_COLLECTIONS, SCOPED_COLLECTIONS, claimAiWork, deleteDocs, releaseAiWork, newId, seedIds, writeSeed } from "@/lib/db";
+import { FALLBACK_MODEL_VERSION, analyzeWorks, fetchAiStatus, recommendWork, type AiStatus } from "@/lib/aiService";
 import type { Dataset } from "@/lib/analysis";
 import { useAuth } from "./AuthContext";
 import type {
@@ -44,6 +45,16 @@ const EMPTY: Dataset = {
 type NewWork = Pick<WorkItem, "title" | "description" | "projectId" | "startDate" | "endDate" | "plannedHours" | "actualHours" | "workType" | "status" | "outcome" | "note"> & { link?: string };
 type NewEvidence = Pick<Evidence, "workItemId" | "type" | "title" | "description" | "link" | "date"> & { submit: boolean };
 
+export interface AiJob {
+  kind: "analyze" | "recommend";
+  running: boolean;
+  done: number;
+  total: number;
+  /** ข้อความผลลัพธ์/ข้อผิดพลาดล่าสุด */
+  message: string | null;
+  failed: boolean;
+}
+
 interface DataValue {
   ds: Dataset;
   loading: boolean;
@@ -66,6 +77,12 @@ interface DataValue {
   submitPlan: (planId: string) => Promise<void>;
   reviewPlan: (planId: string, approve: boolean, note: string) => Promise<void>;
   resetDemo: () => Promise<void>;
+  aiStatus: AiStatus | null;
+  aiJob: AiJob | null;
+  dismissAiJob: () => void;
+  /** วิเคราะห์งานใหม่ด้วย AI (เช่น หลังแก้รายละเอียดงาน หรือเพิ่งตั้งค่า Gemini) */
+  reanalyzeWorks: (workIds: string[]) => Promise<void>;
+  generateRecommendations: (employeeId: string, targetPositionId: string) => Promise<number>;
 }
 
 const DataCtx = createContext<DataValue | null>(null);
@@ -77,6 +94,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [subjectId, setSubjectIdState] = useState<string | null>(null);
+  const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
+  const [aiJob, setAiJob] = useState<AiJob | null>(null);
+  const aiRunning = useRef(false);
+  /** งานที่ส่งให้ AI วิเคราะห์แล้วในรอบการใช้งานนี้ — กันการเรียกซ้ำ */
+  const aiAttempted = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (account) fetchAiStatus().then(setAiStatus);
+    else setAiStatus(null);
+  }, [account]);
 
   // ----- Subscriptions -----
   useEffect(() => {
@@ -149,6 +176,119 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [account, me],
   );
 
+  // ----- AI (Gemini ผ่าน API ฝั่ง server) -----
+  const runAnalysis = useCallback(
+    async (candidates: WorkItem[], force = false) => {
+      if (!candidates.length || aiRunning.current) return;
+      aiRunning.current = true;
+      const claimed = new Set(await claimAiWork(firestore(), candidates.map((w) => w.id), force));
+      const works = candidates.filter((w) => claimed.has(w.id));
+      if (!works.length) {
+        aiRunning.current = false;
+        return;
+      }
+      setAiJob({ kind: "analyze", running: true, done: 0, total: works.length, message: null, failed: false });
+      try {
+        const status = aiStatus ?? (await fetchAiStatus());
+        const res = await analyzeWorks(ds, works, {
+          useGemini: status.configured,
+          onProgress: (done, total) => setAiJob((j) => (j ? { ...j, done, total } : j)),
+        });
+        const db = firestore();
+        for (let i = 0; i < res.analyses.length; i += 400) {
+          const batch = writeBatch(db);
+          res.analyses.slice(i, i + 400).forEach((a) => batch.set(doc(db, COL.aiAnalyses, a.id), a));
+          await batch.commit();
+        }
+        const emps = Array.from(new Set(works.map((w) => w.employeeId)));
+        for (const empId of emps) {
+          const n = res.analyses.filter((a) => a.employeeId === empId).length;
+          const name = ds.employees.find((e) => e.id === empId)?.name ?? empId;
+          const one = n === 1 ? works.find((w) => w.employeeId === empId) : undefined;
+          await audit({
+            action: "AI วิเคราะห์งาน",
+            target: one ? one.title : `งานของ${name} ${n} รายการ`,
+            detail: res.geminiCount ? `วิเคราะห์ด้วย ${res.modelVersion}${res.fallbackCount ? ` · ใช้ตัววิเคราะห์สำรอง ${res.fallbackCount} รายการ` : ""}` : "ใช้ตัววิเคราะห์สำรองแบบกฎ (เรียก Gemini ไม่ได้)",
+            result: "info",
+            employeeId: empId,
+            modelVersion: res.geminiCount ? res.modelVersion : FALLBACK_MODEL_VERSION,
+          });
+        }
+        const failed = res.fallbackCount > 0 && status.configured;
+        setAiJob({
+          kind: "analyze",
+          running: false,
+          done: works.length,
+          total: works.length,
+          failed,
+          message: failed
+            ? `Gemini วิเคราะห์ไม่สำเร็จ ${res.fallbackCount} รายการ จึงใช้ตัววิเคราะห์สำรองแทน${res.errors[0] ? ` (${res.errors[0]})` : ""}`
+            : res.geminiCount
+              ? `AI วิเคราะห์งานเสร็จแล้ว ${res.geminiCount} รายการ`
+              : null,
+        });
+      } catch (e) {
+        setAiJob({ kind: "analyze", running: false, done: 0, total: works.length, failed: true, message: (e as Error).message });
+      } finally {
+        aiRunning.current = false;
+        await releaseAiWork(firestore(), works.map((w) => w.id));
+      }
+    },
+    [ds, aiStatus, audit],
+  );
+
+  // วิเคราะห์อัตโนมัติ: งานที่ยังไม่มีผล AI และผลสำรองที่ยังไม่มีคนตรวจ (เมื่อ Gemini พร้อมใช้งาน)
+  useEffect(() => {
+    if (!account || !aiStatus || loaded.size < REFERENCE_COLLECTIONS.length + SCOPED_COLLECTIONS.length) return;
+    const byWork = new Map(ds.aiAnalyses.map((a) => [a.workItemId, a]));
+    const todo = ds.workItems.filter((w) => {
+      if (aiAttempted.current.has(w.id)) return false;
+      const a = byWork.get(w.id);
+      if (!a) return true;
+      return aiStatus.configured && a.modelVersion === FALLBACK_MODEL_VERSION && a.reviewStatus === "pending";
+    });
+    if (!todo.length || aiRunning.current) return;
+    todo.forEach((w) => aiAttempted.current.add(w.id));
+    runAnalysis(todo);
+  }, [account, aiStatus, loaded, ds.workItems, ds.aiAnalyses, runAnalysis]);
+
+  const reanalyzeWorks = useCallback(
+    async (workIds: string[]) => {
+      const works = ds.workItems.filter((w) => workIds.includes(w.id));
+      works.forEach((w) => aiAttempted.current.add(w.id));
+      await runAnalysis(works, true);
+    },
+    [ds.workItems, runAnalysis],
+  );
+
+  const generateRecommendations = useCallback(
+    async (employeeId: string, targetPositionId: string) => {
+      const emp = ds.employees.find((e) => e.id === employeeId);
+      if (!emp || aiRunning.current) return 0;
+      aiRunning.current = true;
+      setAiJob({ kind: "recommend", running: true, done: 0, total: 1, message: null, failed: false });
+      try {
+        const recs = await recommendWork(ds, emp, targetPositionId);
+        const db = firestore();
+        const batch = writeBatch(db);
+        recs.forEach((r) => batch.set(doc(db, COL.recommendations, r.id), r));
+        await batch.commit();
+        const pos = ds.positions.find((p) => p.id === targetPositionId)?.title ?? targetPositionId;
+        await audit({ action: "AI แนะนำงานพัฒนา", target: `สู่ตำแหน่ง ${pos}`, detail: `${recs.length} รายการ`, result: "info", employeeId, modelVersion: recs[0]?.modelVersion ?? null });
+        setAiJob({ kind: "recommend", running: false, done: 1, total: 1, failed: false, message: recs.length ? `AI แนะนำงานพัฒนา ${recs.length} รายการ` : "AI ไม่พบงานที่เหมาะสมเพิ่มเติม" });
+        return recs.length;
+      } catch (e) {
+        setAiJob({ kind: "recommend", running: false, done: 0, total: 1, failed: true, message: `ขอคำแนะนำจาก AI ไม่สำเร็จ: ${(e as Error).message}` });
+        return 0;
+      } finally {
+        aiRunning.current = false;
+      }
+    },
+    [ds, audit],
+  );
+
+  const dismissAiJob = useCallback(() => setAiJob(null), []);
+
   // ----- Actions -----
   const addWorkItem = useCallback(
     async (input: NewWork) => {
@@ -165,14 +305,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
         createdBy: account.uid,
         ...rest,
       };
+      aiAttempted.current.add(id);
       await setDoc(doc(db, COL.workItems, id), work);
-      const analysis = await analyzeWorkItem(ds, work);
-      await setDoc(doc(db, COL.aiAnalyses, analysis.id), analysis);
       await audit({ action: "เพิ่มงาน", target: work.title, detail: "บันทึกงานใหม่", result: "info", employeeId: subject.id });
-      await audit({ action: "AI วิเคราะห์งาน", target: work.title, detail: analysis.found, result: "info", employeeId: subject.id, modelVersion: analysis.modelVersion });
+      await runAnalysis([work]);
       return id;
     },
-    [account, subject, ds, audit],
+    [account, subject, audit, runAnalysis],
   );
 
   const updateWorkStatus = useCallback(
@@ -236,7 +375,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const a = ds.aiAnalyses.find((x) => x.id === analysisId);
       const w = ds.workItems.find((x) => x.id === a?.workItemId);
       const patch: Record<string, unknown> = { reviewStatus: status, reviewNote: note, reviewedBy: account?.employeeId ?? null, reviewedAt: new Date().toISOString() };
-      if (typeof outOfJd === "boolean") patch.isOutOfJd = outOfJd;
+      if (typeof outOfJd === "boolean") {
+        patch.isOutOfJd = outOfJd;
+        if (a && a.aiIsOutOfJd === undefined) patch.aiIsOutOfJd = a.isOutOfJd;
+      }
       await updateDoc(doc(firestore(), COL.aiAnalyses, analysisId), patch);
       const label = status === "accepted" ? "ยอมรับผล AI" : status === "rejected" ? "ปฏิเสธผล AI" : "แก้ไขผล AI";
       await audit({
@@ -339,13 +481,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const resetDemo = useCallback(async () => {
     const db = firestore();
     // ลบเอกสารที่ผู้ใช้สร้างเพิ่ม (ที่มองเห็นตามสิทธิ์) ยกเว้น Audit Log ซึ่งเก็บถาวร
+    // ผลวิเคราะห์ AI ของงานตั้งต้นเก็บไว้ (ไม่ต้องเรียก AI ซ้ำ) แต่คืนสถานะการตรวจสอบเป็น "รอตรวจ"
     for (const name of SCOPED_COLLECTIONS) {
-      if (name === COL.auditLogs) continue;
+      if (name === COL.auditLogs || name === COL.aiAnalyses || name === COL.recommendations) continue;
       const ids = (ds[name] as { id: string }[]).map((d) => d.id);
       const keep = seedIds(name);
       await deleteDocs(db, name, ids.filter((id) => !keep.has(id)));
     }
+    const seedWorks = seedIds(COL.workItems);
+    await deleteDocs(db, COL.aiAnalyses, ds.aiAnalyses.filter((a) => !seedWorks.has(a.workItemId)).map((a) => a.id));
+    const restore = writeBatch(db);
+    ds.aiAnalyses
+      .filter((a) => seedWorks.has(a.workItemId) && (a.reviewStatus !== "pending" || (a.aiIsOutOfJd !== undefined && a.aiIsOutOfJd !== a.isOutOfJd)))
+      .forEach((a) => restore.update(doc(db, COL.aiAnalyses, a.id), { reviewStatus: "pending", reviewNote: "", reviewedBy: null, reviewedAt: null, isOutOfJd: a.aiIsOutOfJd ?? a.isOutOfJd }));
+    await restore.commit();
     await writeSeed(db, { includeAudit: false });
+    // คำแนะนำขึ้นกับ Gap ปัจจุบัน — ลบหลังคืนค่าข้อมูลครบแล้ว เพื่อให้ AI แนะนำใหม่จาก Gap ตั้งต้น
+    await deleteDocs(db, COL.recommendations, ds.recommendations.map((r) => r.id));
     await audit({ action: "Reset Demo", target: "ข้อมูลทั้งหมด", detail: `คืนค่าข้อมูลตั้งต้นโดย ${user?.email ?? ""}`, result: "info", employeeId: null });
   }, [ds, audit, user]);
 
@@ -371,8 +523,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
       submitPlan,
       reviewPlan,
       resetDemo,
+      aiStatus,
+      aiJob,
+      dismissAiJob,
+      reanalyzeWorks,
+      generateRecommendations,
     }),
-    [ds, loading, error, me, subject, setSubjectId, isManager, addWorkItem, updateWorkStatus, addEvidence, submitEvidence, reviewEvidence, reviewAnalysis, setTargetPosition, decideRecommendation, savePlan, submitPlan, reviewPlan, resetDemo],
+    [ds, loading, error, me, subject, setSubjectId, isManager, addWorkItem, updateWorkStatus, addEvidence, submitEvidence, reviewEvidence, reviewAnalysis, setTargetPosition, decideRecommendation, savePlan, submitPlan, reviewPlan, resetDemo, aiStatus, aiJob, dismissAiJob, reanalyzeWorks, generateRecommendations],
   );
 
   return <DataCtx.Provider value={value}>{children}</DataCtx.Provider>;

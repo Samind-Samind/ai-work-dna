@@ -1,13 +1,193 @@
 // =====================================================================
 // AI Service — จุดเดียวที่ทุกหน้าจอเรียกใช้ "AI"
-// MVP รอบแรก: ผลวิเคราะห์งานเดิมมาจาก seed data (modelVersion "seed-v1")
-// งานที่ผู้ใช้เพิ่มใหม่: ใช้ตัววิเคราะห์เบื้องต้นแบบกฎ (modelVersion "seed-v1-rule")
-// รอบถัดไป: เปลี่ยน analyzeWorkItem ให้เรียก API ฝั่ง server (Gemini / Anthropic) โดยคืนค่ารูปแบบเดิม
+// เรียก Gemini ผ่าน API route ฝั่ง server (/api/ai/*) — API key ไม่ถูกส่งมาที่ browser
+// ถ้าเรียก Gemini ไม่ได้ จะใช้ตัววิเคราะห์สำรองแบบกฎ (modelVersion "rule-fallback") และแจ้งผู้ใช้
 // =====================================================================
-import type { CompetencyMapping, RelatedPosition, WorkAnalysis, WorkItem } from "@/types";
-import { activeJd, type Dataset } from "./analysis";
+import type { CompetencyMapping, Employee, Recommendation, RelatedPosition, WorkAnalysis, WorkItem } from "@/types";
+import { activeJd, readiness, capabilityProfile, type Dataset } from "./analysis";
+import { firebaseAuth } from "./firebase";
+import {
+  MAX_WORKS_PER_CALL,
+  type AnalyzeWorkRequest,
+  type AnalyzeWorkResponse,
+  type RecommendRequest,
+  type RecommendResult,
+} from "./aiContract";
 
-export const RULE_MODEL_VERSION = "seed-v1-rule";
+export const FALLBACK_MODEL_VERSION = "rule-fallback";
+
+/** ผลที่มาจากโมเดล AI จริง (ไม่ใช่ตัวสำรอง) */
+export const isRealAi = (modelVersion: string | null | undefined) => !!modelVersion && modelVersion.startsWith("gemini");
+
+export interface AiStatus {
+  configured: boolean;
+  model: string;
+  provider?: string;
+}
+
+export async function fetchAiStatus(): Promise<AiStatus> {
+  try {
+    const r = await fetch("/api/ai/status", { cache: "no-store" });
+    return (await r.json()) as AiStatus;
+  } catch {
+    return { configured: false, model: "-" };
+  }
+}
+
+async function callApi<T>(path: string, body: unknown): Promise<T> {
+  const token = await firebaseAuth().currentUser?.getIdToken();
+  if (!token) throw new Error("กรุณาเข้าสู่ระบบ");
+  const r = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j?.error ?? `HTTP ${r.status}`);
+  return j as T;
+}
+
+const blankReview = { reviewStatus: "pending" as const, reviewNote: "", reviewedBy: null, reviewedAt: null };
+
+export interface AnalyzeOutcome {
+  analyses: WorkAnalysis[];
+  geminiCount: number;
+  fallbackCount: number;
+  errors: string[];
+  modelVersion: string | null;
+}
+
+/**
+ * วิเคราะห์งานหลายรายการ (จัดกลุ่มตามบุคลากร ครั้งละไม่เกิน MAX_WORKS_PER_CALL งาน)
+ * งานที่ Gemini ไม่ส่งผลกลับ จะใช้ตัววิเคราะห์สำรองแทน เพื่อให้ทุกงานมีผลวิเคราะห์ที่ให้คนตรวจสอบได้
+ */
+export async function analyzeWorks(
+  ds: Dataset,
+  works: WorkItem[],
+  opts: { useGemini: boolean; onProgress?: (done: number, total: number) => void },
+): Promise<AnalyzeOutcome> {
+  const out: AnalyzeOutcome = { analyses: [], geminiCount: 0, fallbackCount: 0, errors: [], modelVersion: null };
+  const byEmp = new Map<string, WorkItem[]>();
+  works.forEach((w) => byEmp.set(w.employeeId, [...(byEmp.get(w.employeeId) ?? []), w]));
+  let done = 0;
+  opts.onProgress?.(0, works.length);
+
+  for (const [employeeId, list] of Array.from(byEmp)) {
+    const emp = ds.employees.find((e) => e.id === employeeId);
+    const jd = activeJd(ds, emp?.positionId);
+    for (let i = 0; i < list.length; i += MAX_WORKS_PER_CALL) {
+      const chunk = list.slice(i, i + MAX_WORKS_PER_CALL);
+      const got = new Map<string, WorkAnalysis>();
+      if (opts.useGemini && emp && jd) {
+        try {
+          const req: AnalyzeWorkRequest = {
+            currentPositionTitle: ds.positions.find((p) => p.id === emp.positionId)?.title ?? emp.positionId,
+            currentJd: jd,
+            otherJds: ds.jobDescriptions
+              .filter((j) => j.active && j.positionId !== emp.positionId)
+              .map((j) => ({ positionId: j.positionId, positionTitle: ds.positions.find((p) => p.id === j.positionId)?.title ?? j.positionId, jd: j })),
+            competencies: ds.competencies.map((c) => ({ id: c.id, name: c.name, levels: c.levels })),
+            works: chunk.map((w) => ({
+              workId: w.id,
+              title: w.title,
+              description: w.description,
+              outcome: w.outcome,
+              workType: w.workType,
+              status: w.status,
+              actualHours: w.actualHours,
+              projectName: ds.projects.find((p) => p.id === w.projectId)?.name ?? null,
+            })),
+          };
+          const res = await callApi<AnalyzeWorkResponse>("/api/ai/analyze-work", req);
+          out.modelVersion = res.modelVersion;
+          const now = new Date().toISOString();
+          res.results.forEach((r) => {
+            const w = chunk.find((x) => x.id === r.workId)!;
+            const { workId: _ignored, ...rest } = r;
+            got.set(r.workId, {
+              id: `AN-${w.id}`,
+              workItemId: w.id,
+              employeeId: w.employeeId,
+              teamId: w.teamId,
+              modelVersion: res.modelVersion,
+              createdAt: now,
+              currentJdId: jd.id,
+              aiIsOutOfJd: r.isOutOfJd,
+              ...rest,
+              ...blankReview,
+            });
+          });
+        } catch (e) {
+          out.errors.push((e as Error).message);
+        }
+      }
+      chunk.forEach((w) => {
+        const a = got.get(w.id);
+        if (a) {
+          out.analyses.push(a);
+          out.geminiCount++;
+        } else {
+          out.analyses.push(ruleAnalyze(ds, w));
+          out.fallbackCount++;
+        }
+      });
+      done += chunk.length;
+      opts.onProgress?.(done, works.length);
+    }
+  }
+  return out;
+}
+
+/** ขอคำแนะนำงานพัฒนาจาก Gemini ตาม Capability Gap ของตำแหน่งเป้าหมาย */
+export async function recommendWork(ds: Dataset, employee: Employee, targetPositionId: string): Promise<Recommendation[]> {
+  const jd = activeJd(ds, targetPositionId);
+  if (!jd) throw new Error("ไม่พบ JD ของตำแหน่งเป้าหมาย");
+  const rd = readiness(ds, employee.id, targetPositionId);
+  const compName = (id: string) => ds.competencies.find((c) => c.id === id)?.name ?? id;
+  const profile = capabilityProfile(ds, employee.id);
+  const existing = ds.recommendations.filter((r) => r.employeeId === employee.id && r.targetPositionId === targetPositionId);
+  const req: RecommendRequest = {
+    employeeName: employee.name,
+    currentPositionTitle: ds.positions.find((p) => p.id === employee.positionId)?.title ?? employee.positionId,
+    targetPositionId,
+    targetPositionTitle: ds.positions.find((p) => p.id === targetPositionId)?.title ?? targetPositionId,
+    targetJd: jd,
+    gaps: rd.gaps.map((g) => ({
+      competencyId: g.competencyId,
+      name: compName(g.competencyId),
+      current: g.current,
+      required: g.required,
+      status: g.status,
+      evidenceExamples: ds.competencies.find((c) => c.id === g.competencyId)?.evidenceExamples ?? [],
+    })),
+    strengths: profile.filter((p) => p.level >= 3).map((p) => `${compName(p.competencyId)} ระดับ ${p.level}`),
+    projects: ds.projects
+      .filter((p) => p.status !== "completed")
+      .map((p) => ({ id: p.id, name: p.name, description: p.description, status: p.status, startDate: p.startDate, requiredCompetencies: p.requiredCompetencies, issues: p.issues ?? [] })),
+    existingTitles: existing.map((r) => r.title),
+  };
+  const res = await callApi<RecommendResult>("/api/ai/recommend", req);
+  const now = Date.now().toString(36).toUpperCase();
+  return res.items.map((it, i) => ({
+    id: `REC-${employee.id}-${now}${i}`,
+    employeeId: employee.id,
+    teamId: employee.teamId,
+    targetPositionId,
+    competencyIds: it.competencyIds,
+    projectId: it.projectId,
+    title: it.title,
+    description: it.description,
+    difficulty: it.difficulty,
+    expectedOutcome: it.expectedOutcome,
+    evidenceToCreate: it.evidenceToCreate,
+    found: it.found,
+    reasoning: it.reasoning,
+    confidence: it.confidence,
+    modelVersion: res.modelVersion,
+    status: "suggested",
+    decidedAt: null,
+  }));
+}
 
 /** คำสำคัญเชิงความหมายต่อ Competency (ใช้เฉพาะตัววิเคราะห์เบื้องต้น) */
 const HINTS: Record<string, string[]> = {
@@ -23,7 +203,8 @@ const HINTS: Record<string, string[]> = {
   "C-DEV": ["พัฒนา api", "โค้ด", "code", "deploy", "พัฒนาโมดูล", "พัฒนาระบบ", "database"],
 };
 
-export async function analyzeWorkItem(ds: Dataset, work: WorkItem): Promise<WorkAnalysis> {
+/** ตัววิเคราะห์สำรองแบบกฎ — ใช้เมื่อเรียก Gemini ไม่ได้ (ความมั่นใจต่ำ ต้องให้คนตรวจสอบ) */
+export function ruleAnalyze(ds: Dataset, work: WorkItem): WorkAnalysis {
   const employee = ds.employees.find((e) => e.id === work.employeeId);
   const jd = activeJd(ds, employee?.positionId);
   const text = `${work.title} ${work.description} ${work.outcome}`.toLowerCase();
@@ -64,12 +245,13 @@ export async function analyzeWorkItem(ds: Dataset, work: WorkItem): Promise<Work
     workItemId: work.id,
     employeeId: work.employeeId,
     teamId: work.teamId,
-    modelVersion: RULE_MODEL_VERSION,
+    modelVersion: FALLBACK_MODEL_VERSION,
     createdAt: new Date().toISOString(),
     currentJdId: jd?.id ?? "",
     currentJdAlignment: align,
     matchedResponsibilityIds: matchedResp.map((r) => r.id),
     isOutOfJd: isOut,
+    aiIsOutOfJd: isOut,
     relatedPositions: related,
     competencies: comps,
     found: insufficient

@@ -153,6 +153,8 @@ export interface WorkAnalysis {
   currentJdAlignment: number;
   matchedResponsibilityIds: string[];
   isOutOfJd: boolean;
+  /** ผลเดิมของ AI ก่อนคนแก้ไข (ใช้คืนค่าตอน Reset Demo) */
+  aiIsOutOfJd?: boolean;
   relatedPositions: RelatedPosition[];
   competencies: CompetencyMapping[];
   found: string;
