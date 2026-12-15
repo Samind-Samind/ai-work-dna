@@ -27,3 +27,6 @@ next-env.d.ts
 
 # local Claude settings
 .claude/settings.local.json
+
+# ไฟล์เอกสารทำงานส่วนตัว (ไม่เก็บใน repo)
+docs/*.xlsx
