@@ -1,17 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Loader2, PencilRuler, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useData } from "@/context/DataContext";
 import { activeJd, analysisOf, evidenceOf, worksOf } from "@/lib/analysis";
 import { WORK_TYPE } from "@/lib/format";
-import { AIDisclaimer, AIExplainCard, Badge, EmptyState, LevelDots, PageHeader, ReviewActions, SubjectBanner, cn } from "@/components/ui";
+import { AIDisclaimer, AIExplainCard, Badge, EmptyState, LevelDots, Modal, PageHeader, ReviewActions, SubjectBanner, cn } from "@/components/ui";
+import type { CompetencyMapping, JobDescription, RelatedPosition, WorkAnalysis, WorkItem } from "@/types";
 
 type F = "all" | "pending" | "out" | "in";
 
 export default function MappingPage() {
   const { ds, subject, reviewAnalysis, reanalyzeWorks, aiStatus, aiJob } = useData();
   const [f, setF] = useState<F>("all");
+  const [manual, setManual] = useState<{ w: WorkItem; a: WorkAnalysis } | null>(null);
   if (!subject) return null;
   const jd = activeJd(ds, subject.positionId);
   const pos = ds.positions.find((p) => p.id === subject.positionId);
@@ -68,6 +70,11 @@ export default function MappingPage() {
       </div>
 
       <div className="space-y-4">
+        {!aiStatus?.configured && (
+          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
+            AI ใช้งานไม่ได้ในขณะนี้ — งานที่เพิ่มใหม่จะใช้ตัววิเคราะห์สำรองแบบกฎ (ความมั่นใจต่ำ) กดปุ่ม <b>กำหนดเอง</b> ที่แต่ละงานเพื่อระบุหน้าที่ใน JD และ Competency แทน AI ได้
+          </div>
+        )}
         {rows.length === 0 && <EmptyState>{waiting ? `AI กำลังวิเคราะห์งาน ${waiting} รายการ...` : "ไม่มีรายการ"}</EmptyState>}
         {rows.map(({ w, a }) => {
           const an = a!;
@@ -140,6 +147,11 @@ export default function MappingPage() {
               works={[w]}
               evidence={evidenceOf(ds, w.id)}
             >
+              <div className="mb-2 flex justify-end">
+                <button className="btn-ghost px-2 py-1 text-xs" onClick={() => setManual({ w, a: an })} title="ระบุการจับคู่เองแทน AI">
+                  <PencilRuler className="h-3.5 w-3.5" /> กำหนดเอง
+                </button>
+              </div>
               <ReviewActions
                 status={an.reviewStatus}
                 editLabel="จัดประเภทงานนี้เป็น"
@@ -152,6 +164,116 @@ export default function MappingPage() {
           );
         })}
       </div>
+      {manual && jd && <ManualMappingModal key={manual.w.id} work={manual.w} analysis={manual.a} jd={jd} onClose={() => setManual(null)} />}
     </div>
+  );
+}
+
+/** คนระบุการจับคู่งานกับ JD / Competency / ตำแหน่งที่เกี่ยวข้องเอง — ใช้แทน AI เมื่อ AI ใช้งานไม่ได้ หรือเมื่อผล AI ไม่ถูกต้อง */
+function ManualMappingModal({ work, analysis, jd, onClose }: { work: WorkItem; analysis: WorkAnalysis; jd: JobDescription; onClose: () => void }) {
+  const { ds, saveManualMapping } = useData();
+  const [isOut, setIsOut] = useState(analysis.isOutOfJd);
+  const [resp, setResp] = useState<string[]>(analysis.matchedResponsibilityIds.filter((id) => jd.responsibilities.some((r) => r.id === id)));
+  const [comps, setComps] = useState<CompetencyMapping[]>(analysis.competencies.map((c) => ({ ...c })));
+  const [related, setRelated] = useState<RelatedPosition[]>(analysis.relatedPositions.map((p) => ({ ...p })));
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const others = ds.jobDescriptions.filter((j) => j.active && j.positionId !== jd.positionId);
+  const posName = (id: string) => ds.positions.find((p) => p.id === id)?.title ?? id;
+  const unused = ds.competencies.find((c) => !comps.some((x) => x.competencyId === c.id));
+
+  const save = async () => {
+    if (new Set(comps.map((c) => c.competencyId)).size !== comps.length) return setErr("มี Competency ซ้ำกัน");
+    setBusy(true);
+    setErr("");
+    try {
+      await saveManualMapping(work.id, { isOutOfJd: isOut, matchedResponsibilityIds: resp, competencies: comps, relatedPositions: related, note: note.trim() });
+      onClose();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal open onClose={onClose} title={`กำหนดการจับคู่เอง: ${work.title}`} wide>
+      <p className="mb-4 text-xs text-slate-500">ใช้แทน AI เมื่อ AI ใช้งานไม่ได้ หรือเมื่อผลของ AI ไม่ถูกต้อง — ผลนี้จะบันทึกเป็น “กำหนดโดยคน” และ AI จะไม่เขียนทับ</p>
+
+      <div className="label">ประเภทงาน</div>
+      <div className="mb-4 flex gap-2">
+        {[false, true].map((b) => (
+          <button key={String(b)} type="button" aria-pressed={isOut === b} className={cn("btn px-3 py-1.5 text-xs", isOut === b ? "bg-navy text-white" : "border border-slate-300 bg-white")} onClick={() => setIsOut(b)}>
+            {b ? "งานนอก JD" : "งานตาม JD"}
+          </button>
+        ))}
+      </div>
+
+      <div className="label">หน้าที่ใน JD {posName(jd.positionId)} v{jd.version} ที่งานนี้ตรงกัน</div>
+      <div className="mb-4 space-y-1">
+        {jd.responsibilities.map((r) => (
+          <label key={r.id} className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" checked={resp.includes(r.id)} onChange={(e) => setResp((s) => (e.target.checked ? [...s, r.id] : s.filter((x) => x !== r.id)))} />
+            <span><Badge tone="slate">{r.id}</Badge> {r.text}</span>
+          </label>
+        ))}
+      </div>
+
+      <div className="mb-1 flex items-center justify-between">
+        <span className="label mb-0">Competency ที่งานนี้แสดงให้เห็น</span>
+        <button className="btn-ghost px-2 py-1 text-xs" disabled={!unused || comps.length >= 3} onClick={() => unused && setComps((s) => [...s, { competencyId: unused.id, level: 2, confidence: 100 }])}>
+          <Plus className="h-3.5 w-3.5" /> เพิ่ม
+        </button>
+      </div>
+      <div className="mb-4 space-y-2">
+        {comps.length === 0 && <p className="text-xs text-slate-400">ยังไม่ระบุ — งานนี้จะไม่ถูกนำไปนับระดับความสามารถ</p>}
+        {comps.map((c, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <select className="input flex-1" aria-label="Competency" value={c.competencyId} onChange={(e) => setComps((s) => s.map((x, idx) => (idx === i ? { ...x, competencyId: e.target.value } : x)))}>
+              {ds.competencies.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+            <select className="input w-28" aria-label="ระดับ" value={c.level} onChange={(e) => setComps((s) => s.map((x, idx) => (idx === i ? { ...x, level: Number(e.target.value) } : x)))}>
+              {[1, 2, 3, 4, 5].map((l) => <option key={l} value={l}>ระดับ {l}</option>)}
+            </select>
+            <button className="btn-ghost px-1.5 py-1 text-rose-600" aria-label="ลบ Competency" onClick={() => setComps((s) => s.filter((_, idx) => idx !== i))}>
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        ))}
+        {comps.length > 0 && (
+          <p className="text-[11px] text-slate-400">
+            นิยามระดับ: {ds.competencies.find((x) => x.id === comps[0].competencyId)?.levels.map((l, i) => `L${i + 1} ${l}`).join(" · ")}
+          </p>
+        )}
+      </div>
+
+      <div className="label">ตำแหน่งอื่นที่งานนี้สอดคล้อง</div>
+      <div className="mb-4 flex flex-wrap gap-1">
+        {others.map((j) => {
+          const on = related.some((r) => r.positionId === j.positionId);
+          return (
+            <button
+              key={j.positionId}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setRelated((s) => (on ? s.filter((r) => r.positionId !== j.positionId) : [...s, { positionId: j.positionId, alignment: 70, reason: "ระบุโดยคน" }]))}
+              className={cn("rounded-full px-2 py-0.5 text-xs ring-1", on ? "bg-royal text-white ring-royal" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50")}
+            >
+              {posName(j.positionId)}
+            </button>
+          );
+        })}
+      </div>
+
+      <label className="label">เหตุผล / หมายเหตุ</label>
+      <textarea className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น งานนี้นำทีมทดสอบข้ามฝ่าย ซึ่งเกินขอบเขตหน้าที่ BA-R5" />
+
+      {err && <p className="mt-2 text-sm text-rose-600">{err}</p>}
+      <div className="mt-4 flex justify-end gap-2">
+        <button className="btn-ghost" onClick={onClose}>ยกเลิก</button>
+        <button className="btn-primary" disabled={busy} onClick={save}>{busy ? "กำลังบันทึก..." : "บันทึกการจับคู่"}</button>
+      </div>
+    </Modal>
   );
 }

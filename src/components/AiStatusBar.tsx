@@ -45,8 +45,8 @@ export function AiStatusBar() {
       <Bar tone="amber">
         <AlertTriangle className="h-4 w-4 shrink-0" />
         <span className="flex-1">
-          ยังไม่ได้เชื่อมต่อ Gemini (ตั้งค่า <code className="font-mono">GEMINI_API_KEY</code> ใน .env.local แล้วเริ่ม server ใหม่) —
-          ระหว่างนี้ใช้ตัววิเคราะห์สำรองแบบกฎซึ่งมีความมั่นใจต่ำ และยังขอคำแนะนำงานพัฒนาไม่ได้
+          AI ใช้งานไม่ได้ในขณะนี้ — งานใหม่จะวิเคราะห์ด้วยตัววิเคราะห์สำรองแบบกฎ (ความมั่นใจต่ำ) คุณสามารถ “กำหนดเอง” ในหน้าจับคู่งานกับ JD
+          และ “แนะนำจากข้อมูลโครงการ” หรือเพิ่มงานพัฒนาเองในหน้าแผนพัฒนาได้ (ผู้ดูแลระบบ: ตรวจสอบ <code className="font-mono">GEMINI_API_KEY</code>)
         </span>
       </Bar>
     );
@@ -72,7 +72,7 @@ export function ModelTag({ modelVersion }: { modelVersion?: string | null }) {
   return (
     <span className={cn("inline-flex items-center gap-1 text-[11px]", real ? "text-slate-400" : "text-amber-700")}>
       <Sparkles className="h-3 w-3" />
-      {real ? `วิเคราะห์โดย Google ${modelVersion}` : modelVersion === "rule-fallback" ? "ตัววิเคราะห์สำรองแบบกฎ (ไม่ใช่ AI) — ความมั่นใจต่ำ ควรให้คนตรวจสอบ" : `รุ่น: ${modelVersion}`}
+      {real ? `วิเคราะห์โดย Google ${modelVersion}` : modelVersion === "rule-fallback" ? "ตัววิเคราะห์สำรองแบบกฎ (ไม่ใช่ AI) — ความมั่นใจต่ำ ควรให้คนตรวจสอบ" : modelVersion === "manual" ? "กำหนดโดยคน (ไม่ใช้ AI)" : `รุ่น: ${modelVersion}`}
     </span>
   );
 }

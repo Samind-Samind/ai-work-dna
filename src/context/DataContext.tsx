@@ -13,7 +13,8 @@ import {
 import { collection, doc, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 import { firestore } from "@/lib/firebase";
 import { COL, REFERENCE_COLLECTIONS, SCOPED_COLLECTIONS, claimAiWork, deleteDocs, releaseAiWork, newId, seedIds, writeSeed } from "@/lib/db";
-import { FALLBACK_MODEL_VERSION, analyzeWorks, fetchAiStatus, recommendWork, type AiStatus } from "@/lib/aiService";
+import { FALLBACK_MODEL_VERSION, MANUAL_MODEL_VERSION, analyzeWorks, fetchAiStatus, recommendWork, ruleRecommend, type AiStatus } from "@/lib/aiService";
+import { activeJd } from "@/lib/analysis";
 import type { Dataset } from "@/lib/analysis";
 import { useAuth } from "./AuthContext";
 import type {
@@ -25,6 +26,9 @@ import type {
   PlanItem,
   Project,
   Recommendation,
+  RelatedPosition,
+  CompetencyMapping,
+  WorkAnalysis,
   ReviewStatus,
   WorkItem,
 } from "@/types";
@@ -83,6 +87,13 @@ interface DataValue {
   saveJd: (jd: JobDescription, opts?: { activate?: boolean; isNew?: boolean }) => Promise<void>;
   activateJd: (jdId: string) => Promise<void>;
   saveProject: (project: Project, isNew: boolean) => Promise<void>;
+  /** คนกำหนดการจับคู่งานกับ JD / Competency เอง (ใช้แทน AI หรือแก้ผล AI) */
+  saveManualMapping: (
+    workId: string,
+    m: { isOutOfJd: boolean; matchedResponsibilityIds: string[]; competencies: CompetencyMapping[]; relatedPositions: RelatedPosition[]; note: string },
+  ) => Promise<void>;
+  /** คำแนะนำงานพัฒนาตามกฎ (ไม่ใช้ AI) */
+  addRuleRecommendations: (employeeId: string, targetPositionId: string) => Promise<number>;
   aiStatus: AiStatus | null;
   aiJob: AiJob | null;
   dismissAiJob: () => void;
@@ -300,6 +311,81 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
 
   const dismissAiJob = useCallback(() => setAiJob(null), []);
+
+  const saveManualMapping = useCallback(
+    async (
+      workId: string,
+      m: { isOutOfJd: boolean; matchedResponsibilityIds: string[]; competencies: CompetencyMapping[]; relatedPositions: RelatedPosition[]; note: string },
+    ) => {
+      const w = ds.workItems.find((x) => x.id === workId);
+      if (!w || !account) return;
+      const emp = ds.employees.find((e) => e.id === w.employeeId);
+      const jd = activeJd(ds, emp?.positionId);
+      const prev = ds.aiAnalyses.find((a) => a.workItemId === workId);
+      // เก็บผลเดิมของ AI ไว้ 1 ครั้ง เพื่อคืนค่าตอน Reset
+      let aiOriginal: WorkAnalysis["aiOriginal"] = prev?.aiOriginal;
+      if (!aiOriginal && prev && prev.modelVersion !== MANUAL_MODEL_VERSION) {
+        const { aiOriginal: _a, reviewStatus: _r, reviewNote: _n, reviewedBy: _b, reviewedAt: _t, ...core } = prev;
+        aiOriginal = core;
+      }
+      const compName = (id: string) => ds.competencies.find((c) => c.id === id)?.name ?? id;
+      const posName = (id: string) => ds.positions.find((p) => p.id === id)?.title ?? id;
+      const who = me?.name ?? account.displayName;
+      const a: WorkAnalysis = {
+        id: `AN-${w.id}`,
+        workItemId: w.id,
+        employeeId: w.employeeId,
+        teamId: w.teamId,
+        modelVersion: MANUAL_MODEL_VERSION,
+        createdAt: new Date().toISOString(),
+        currentJdId: jd?.id ?? "",
+        currentJdAlignment: m.isOutOfJd ? (m.matchedResponsibilityIds.length ? 50 : 0) : m.matchedResponsibilityIds.length ? 90 : 70,
+        matchedResponsibilityIds: m.matchedResponsibilityIds,
+        isOutOfJd: m.isOutOfJd,
+        aiIsOutOfJd: prev?.aiIsOutOfJd ?? prev?.isOutOfJd ?? m.isOutOfJd,
+        relatedPositions: m.relatedPositions,
+        competencies: m.competencies.map((c) => ({ ...c, confidence: 100 })),
+        found: m.competencies.length
+          ? `${who} ระบุว่างานนี้แสดง ${m.competencies.map((c) => `${compName(c.competencyId)} ระดับ ${c.level}`).join(", ")}`
+          : `${who} ระบุว่างานนี้ยังไม่แสดง Competency ที่ชัดเจน`,
+        reasoning: [
+          m.isOutOfJd ? "จัดเป็นงานนอก JD ปัจจุบัน" : "จัดเป็นงานตาม JD ปัจจุบัน",
+          m.matchedResponsibilityIds.length ? `ตรงกับหน้าที่ ${m.matchedResponsibilityIds.join(", ")}` : "",
+          m.relatedPositions.length ? `สอดคล้องกับตำแหน่ง ${m.relatedPositions.map((p) => posName(p.positionId)).join(", ")}` : "",
+          m.note ? `หมายเหตุ: ${m.note}` : "",
+          "(กำหนดโดยคน ไม่ใช้ AI)",
+        ].filter(Boolean).join(" · "),
+        confidence: 100,
+        insufficientData: m.competencies.length === 0,
+        reviewStatus: "edited",
+        reviewNote: m.note,
+        reviewedBy: account.employeeId,
+        reviewedAt: new Date().toISOString(),
+        ...(aiOriginal ? { aiOriginal } : {}),
+      };
+      aiAttempted.current.add(w.id);
+      await setDoc(doc(firestore(), COL.aiAnalyses, a.id), a);
+      await audit({ action: "กำหนดการจับคู่งานเอง (แทน AI)", target: w.title, detail: a.found, result: "edited", employeeId: w.employeeId, modelVersion: MANUAL_MODEL_VERSION });
+    },
+    [ds, account, me, audit],
+  );
+
+  const addRuleRecommendations = useCallback(
+    async (employeeId: string, targetPositionId: string) => {
+      const emp = ds.employees.find((e) => e.id === employeeId);
+      if (!emp) return 0;
+      const recs = ruleRecommend(ds, emp, targetPositionId);
+      const db = firestore();
+      const batch = writeBatch(db);
+      recs.forEach((r) => batch.set(doc(db, COL.recommendations, r.id), r));
+      await batch.commit();
+      const pos = ds.positions.find((p) => p.id === targetPositionId)?.title ?? targetPositionId;
+      await audit({ action: "แนะนำงานพัฒนาตามกฎ (ไม่ใช้ AI)", target: `สู่ตำแหน่ง ${pos}`, detail: `${recs.length} รายการ`, result: "info", employeeId, modelVersion: FALLBACK_MODEL_VERSION });
+      setAiJob({ kind: "recommend", running: false, done: 1, total: 1, failed: false, message: recs.length ? `เพิ่มคำแนะนำตามกฎ ${recs.length} รายการ (ไม่ใช้ AI)` : "ไม่พบคำแนะนำเพิ่มเติม" });
+      return recs.length;
+    },
+    [ds, audit],
+  );
 
   // ----- Actions -----
   const addWorkItem = useCallback(
@@ -563,12 +649,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await deleteDocs(db, COL.aiAnalyses, ds.aiAnalyses.filter((a) => !seedWorks.has(a.workItemId)).map((a) => a.id));
     const restore = writeBatch(db);
     ds.aiAnalyses
-      .filter((a) => seedWorks.has(a.workItemId) && (a.reviewStatus !== "pending" || (a.aiIsOutOfJd !== undefined && a.aiIsOutOfJd !== a.isOutOfJd)))
-      .forEach((a) => restore.update(doc(db, COL.aiAnalyses, a.id), { reviewStatus: "pending", reviewNote: "", reviewedBy: null, reviewedAt: null, isOutOfJd: a.aiIsOutOfJd ?? a.isOutOfJd }));
+      .filter((a) => seedWorks.has(a.workItemId) && (a.reviewStatus !== "pending" || !!a.aiOriginal || (a.aiIsOutOfJd !== undefined && a.aiIsOutOfJd !== a.isOutOfJd)))
+      .forEach((a) =>
+        a.aiOriginal
+          ? // ผลที่คนกำหนดเองแทน AI → คืนผลเดิมของ AI ทั้งชุด
+            restore.set(doc(db, COL.aiAnalyses, a.id), { ...a.aiOriginal, reviewStatus: "pending", reviewNote: "", reviewedBy: null, reviewedAt: null })
+          : restore.update(doc(db, COL.aiAnalyses, a.id), { reviewStatus: "pending", reviewNote: "", reviewedBy: null, reviewedAt: null, isOutOfJd: a.aiIsOutOfJd ?? a.isOutOfJd }),
+      );
     // คำแนะนำของ AI เก็บไว้เช่นกัน (Demo ได้ผลเดิมทุกครั้ง) แต่คืนสถานะเป็น "แนะนำ"
     ds.recommendations
-      .filter((r) => r.status !== "suggested")
+      .filter((r) => r.modelVersion !== FALLBACK_MODEL_VERSION && r.status !== "suggested")
       .forEach((r) => restore.update(doc(db, COL.recommendations, r.id), { status: "suggested", decidedAt: null }));
+    // คำแนะนำตามกฎ (ไม่ใช้ AI) ที่เพิ่มระหว่างใช้งาน — ลบทิ้ง สร้างใหม่ได้ทุกเมื่อ
+    ds.recommendations.filter((r) => r.modelVersion === FALLBACK_MODEL_VERSION).forEach((r) => restore.delete(doc(db, COL.recommendations, r.id)));
     await restore.commit();
     // JD Version และ Project ที่สร้างเพิ่มระหว่าง Demo
     for (const name of [COL.jobDescriptions, COL.projects] as const) {
@@ -604,13 +697,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
       saveJd,
       activateJd,
       saveProject,
+      saveManualMapping,
+      addRuleRecommendations,
       aiStatus,
       aiJob,
       dismissAiJob,
       reanalyzeWorks,
       generateRecommendations,
     }),
-    [ds, loading, error, me, subject, setSubjectId, isManager, addWorkItem, updateWorkStatus, addEvidence, submitEvidence, reviewEvidence, reviewAnalysis, setTargetPosition, decideRecommendation, savePlan, submitPlan, reviewPlan, resetDemo, saveJd, activateJd, saveProject, aiStatus, aiJob, dismissAiJob, reanalyzeWorks, generateRecommendations],
+    [ds, loading, error, me, subject, setSubjectId, isManager, addWorkItem, updateWorkStatus, addEvidence, submitEvidence, reviewEvidence, reviewAnalysis, setTargetPosition, decideRecommendation, savePlan, submitPlan, reviewPlan, resetDemo, saveJd, activateJd, saveProject, saveManualMapping, addRuleRecommendations, aiStatus, aiJob, dismissAiJob, reanalyzeWorks, generateRecommendations],
   );
 
   return <DataCtx.Provider value={value}>{children}</DataCtx.Provider>;

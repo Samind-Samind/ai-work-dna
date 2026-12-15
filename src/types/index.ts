@@ -155,6 +155,8 @@ export interface WorkAnalysis {
   isOutOfJd: boolean;
   /** ผลเดิมของ AI ก่อนคนแก้ไข (ใช้คืนค่าตอน Reset Demo) */
   aiIsOutOfJd?: boolean;
+  /** ผลเดิมของ AI ก่อนคนกำหนดการจับคู่เอง (ใช้คืนค่าตอน Reset) */
+  aiOriginal?: Omit<WorkAnalysis, "aiOriginal" | "reviewStatus" | "reviewNote" | "reviewedBy" | "reviewedAt">;
   relatedPositions: RelatedPosition[];
   competencies: CompetencyMapping[];
   found: string;

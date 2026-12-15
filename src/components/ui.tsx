@@ -254,7 +254,7 @@ export function AIExplainCard({
         <div className="mt-3 grid gap-3 text-sm md:grid-cols-2">
           <div className="rounded-lg bg-slate-50 p-3">
             <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-              <Search className="h-3.5 w-3.5" /> AI พบอะไร
+              <Search className="h-3.5 w-3.5" /> {modelVersion === "manual" ? "สิ่งที่คนระบุ" : modelVersion === "rule-fallback" ? "ระบบพบอะไร (ไม่ใช้ AI)" : "AI พบอะไร"}
             </div>
             <div className="text-slate-700">{found}</div>
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, ClipboardCheck, Loader2, RefreshCw, Send, Sparkles, Sprout, Trash2, X } from "lucide-react";
+import { Check, ClipboardCheck, ListPlus, Loader2, Plus, RefreshCw, Send, Sparkles, Sprout, Trash2, X } from "lucide-react";
 import { useData } from "@/context/DataContext";
 import { readiness } from "@/lib/analysis";
 import { PLAN_STATUS, thDate } from "@/lib/format";
@@ -12,7 +12,7 @@ import type { PlanItem } from "@/types";
 const autoRequested = new Set<string>();
 
 export default function DevelopmentPage() {
-  const { ds, loading, subject, isManager, decideRecommendation, savePlan, submitPlan, reviewPlan, aiStatus, aiJob, generateRecommendations } = useData();
+  const { ds, loading, subject, isManager, decideRecommendation, savePlan, submitPlan, reviewPlan, aiStatus, aiJob, generateRecommendations, addRuleRecommendations } = useData();
   const plan = subject ? ds.developmentPlans.find((p) => p.employeeId === subject.id && p.targetPositionId === subject.targetPositionId) : undefined;
   const [items, setItems] = useState<PlanItem[]>([]);
   const [goal, setGoal] = useState("");
@@ -56,6 +56,11 @@ export default function DevelopmentPage() {
     } finally {
       setBusy(null);
     }
+  };
+  const addManualItem = () => {
+    setItems((s) => [...s, { recommendationId: null, title: "", competencyId: r?.gaps[0]?.competencyId ?? ds.competencies[0]?.id ?? "", targetLevel: r?.gaps[0]?.required ?? 3, dueDate: "2027-06-30", progress: 0 }]);
+    if (!plan && !goal) setGoal(`พัฒนาความพร้อมสู่ตำแหน่ง ${target?.title ?? ""} ด้วยงานจริง`);
+    setDirty(true);
   };
   const editItem = (i: number, patch: Partial<PlanItem>) => {
     setItems((s) => s.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
@@ -109,6 +114,16 @@ export default function DevelopmentPage() {
                 แนะนำใหม่ตาม Gap ล่าสุด
               </button>
             )}
+            {(!aiStatus?.configured || (aiJob?.kind === "recommend" && aiJob.failed)) && (
+              <button
+                className="btn-outline text-xs"
+                disabled={!!aiJob?.running || r.gaps.length === 0 || busy === "rule"}
+                title="AI ใช้งานไม่ได้ — แนะนำงานจากช่องว่างความสามารถและโครงการที่ต้องการ Competency นั้น"
+                onClick={() => run("rule", async () => { await addRuleRecommendations(subject.id, target.id); })}
+              >
+                <ListPlus className="h-3.5 w-3.5" /> แนะนำจากข้อมูลโครงการ (ไม่ใช้ AI)
+              </button>
+            )}
             <button
               className="btn-outline text-xs"
               disabled={!aiStatus?.configured || !!aiJob?.running || r.gaps.length === 0}
@@ -125,7 +140,7 @@ export default function DevelopmentPage() {
                 ? "AI กำลังค้นหางานจริงที่ช่วยปิดช่องว่างความสามารถ..."
                 : aiStatus?.configured
                   ? "ยังไม่มีคำแนะนำสำหรับตำแหน่งเป้าหมายนี้"
-                  : "ต้องเชื่อมต่อ Gemini ก่อนจึงจะขอคำแนะนำงานพัฒนาได้"}
+                  : "AI ใช้งานไม่ได้ — กด “แนะนำจากข้อมูลโครงการ (ไม่ใช้ AI)” หรือเพิ่มงานพัฒนาเองในแผนด้านขวา"}
             </EmptyState>
           )}
           {recs.map((rec) => (
@@ -189,7 +204,14 @@ export default function DevelopmentPage() {
               right={plan && <Badge tone={plan.status === "approved" ? "emerald" : plan.status === "submitted" ? "amber" : plan.status === "returned" ? "rose" : "slate"}>{PLAN_STATUS[plan.status]}</Badge>}
             >
               {!plan && items.length === 0 ? (
-                <EmptyState>ยอมรับคำแนะนำของ AI เพื่อเริ่มสร้างแผนพัฒนา</EmptyState>
+                <div className="space-y-3">
+                  <EmptyState>ยอมรับคำแนะนำด้านซ้าย หรือเพิ่มงานพัฒนาเองเพื่อเริ่มสร้างแผน</EmptyState>
+                  {!isManager && (
+                    <button className="btn-outline w-full text-sm" onClick={addManualItem}>
+                      <Plus className="h-4 w-4" /> เพิ่มงานพัฒนาเอง
+                    </button>
+                  )}
+                </div>
               ) : (
                 <div className="space-y-4">
                   <div>
@@ -199,7 +221,11 @@ export default function DevelopmentPage() {
                   {items.map((it, i) => (
                     <div key={i} className="rounded-lg border border-slate-200 p-3">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="text-sm font-medium text-navy">{it.title}</div>
+                        {it.recommendationId ? (
+                          <div className="text-sm font-medium text-navy">{it.title}</div>
+                        ) : (
+                          <input className="input text-sm" aria-label="ชื่องานพัฒนา" placeholder="งานจริงที่จะทำ เช่น นำประชุมประสานงานรายสัปดาห์" value={it.title} onChange={(e) => editItem(i, { title: e.target.value })} />
+                        )}
                         <button className="text-slate-400 hover:text-rose-600" aria-label="ลบรายการ" onClick={() => { setItems((s) => s.filter((_, idx) => idx !== i)); setDirty(true); }}>
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -229,8 +255,13 @@ export default function DevelopmentPage() {
                       </div>
                     </div>
                   ))}
+                  {!isManager && (!plan || plan.status !== "submitted") && (
+                    <button className="btn-ghost w-full text-xs" onClick={addManualItem}>
+                      <Plus className="h-3.5 w-3.5" /> เพิ่มงานพัฒนาเอง
+                    </button>
+                  )}
                   {dirty && (
-                    <button className="btn-primary w-full" disabled={!!busy} onClick={() => run("save", async () => { await savePlan({ id: plan?.id, goal, items }); setDirty(false); })}>
+                    <button className="btn-primary w-full" disabled={!!busy || items.some((x) => !x.title.trim())} title={items.some((x) => !x.title.trim()) ? "กรุณาระบุชื่องานพัฒนาให้ครบ" : undefined} onClick={() => run("save", async () => { await savePlan({ id: plan?.id, goal, items: items.map((x) => ({ ...x, title: x.title.trim() })) }); setDirty(false); })}>
                       บันทึกการแก้ไขแผน
                     </button>
                   )}

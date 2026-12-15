@@ -15,6 +15,8 @@ import {
 } from "./aiContract";
 
 export const FALLBACK_MODEL_VERSION = "rule-fallback";
+/** ผลที่คนกำหนดเองแทน AI */
+export const MANUAL_MODEL_VERSION = "manual";
 
 /** ผลที่มาจากโมเดล AI จริง (ไม่ใช่ตัวสำรอง) */
 export const isRealAi = (modelVersion: string | null | undefined) => !!modelVersion && modelVersion.startsWith("gemini");
@@ -267,4 +269,52 @@ export function ruleAnalyze(ds: Dataset, work: WorkItem): WorkAnalysis {
     reviewedBy: null,
     reviewedAt: null,
   };
+}
+
+/**
+ * คำแนะนำงานพัฒนาแบบไม่ใช้ AI — ใช้เมื่อ AI ใช้งานไม่ได้
+ * กฎ: ต่อ 1 Gap เลือก Project ที่ยังไม่เสร็จและต้องการ Competency นั้น (ระดับต้องการสูงสุดก่อน)
+ * ถ้าไม่มี Project ที่เกี่ยวข้อง แนะนำให้สร้างหลักฐานตามตัวอย่างของ Competency
+ */
+export function ruleRecommend(ds: Dataset, employee: Employee, targetPositionId: string): Recommendation[] {
+  const rd = readiness(ds, employee.id, targetPositionId);
+  const existing = new Set(ds.recommendations.filter((r) => r.employeeId === employee.id && r.targetPositionId === targetPositionId).map((r) => r.title));
+  const now = Date.now().toString(36).toUpperCase();
+  const out: Recommendation[] = [];
+  rd.gaps.slice(0, 4).forEach((g, i) => {
+    const comp = ds.competencies.find((c) => c.id === g.competencyId);
+    if (!comp) return;
+    const proj = ds.projects
+      .filter((p) => p.status !== "completed")
+      .map((p) => ({ p, need: p.requiredCompetencies.find((r) => r.competencyId === g.competencyId)?.level ?? 0 }))
+      .filter((x) => x.need > 0)
+      .sort((a, b) => b.need - a.need || a.p.startDate.localeCompare(b.p.startDate))[0]?.p;
+    const evidence = comp.evidenceExamples.slice(0, 2);
+    const title = proj ? `รับผิดชอบงานด้าน ${comp.name} ในโครงการ ${proj.name}` : `สร้างหลักฐานด้าน ${comp.name} จากงานประจำ`;
+    if (existing.has(title)) return;
+    out.push({
+      id: `REC-${employee.id}-R${now}${i}`,
+      employeeId: employee.id,
+      teamId: employee.teamId,
+      targetPositionId,
+      competencyIds: [g.competencyId],
+      projectId: proj?.id ?? null,
+      title,
+      description: proj
+        ? `โครงการนี้ต้องการ ${comp.name} — มอบหมายงานที่ได้สร้าง ${evidence.join(" หรือ ")} ภายใต้โครงการ`
+        : `มอบหมายงานที่ได้สร้าง ${evidence.join(" หรือ ")} เพื่อยืนยันระดับ ${comp.name}`,
+      difficulty: g.required - g.current >= 2 ? "ท้าทาย" : "ปานกลาง",
+      expectedOutcome: `มีหลักฐานด้าน ${comp.name} ระดับ ${g.required} ที่หัวหน้ารับรองได้`,
+      evidenceToCreate: evidence,
+      found: `${comp.name} อยู่ระดับ ${g.current} จากหลักฐานที่รับรองแล้ว แต่ตำแหน่งเป้าหมายคาดหวังระดับ ${g.required}`,
+      reasoning: proj
+        ? `คำแนะนำตามกฎ (ไม่ใช้ AI): โครงการ ${proj.name} ต้องการ ${comp.name} จึงเป็นโอกาสสร้างหลักฐานจากงานจริง — ควรให้หัวหน้าพิจารณาความเหมาะสม`
+        : `คำแนะนำตามกฎ (ไม่ใช้ AI): ยังไม่มีโครงการที่ต้องการ ${comp.name} จึงแนะนำตามตัวอย่างหลักฐานของ Competency — ควรให้หัวหน้าพิจารณาความเหมาะสม`,
+      confidence: proj ? 60 : 45,
+      modelVersion: FALLBACK_MODEL_VERSION,
+      status: "suggested",
+      decidedAt: null,
+    });
+  });
+  return out;
 }
