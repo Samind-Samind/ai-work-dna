@@ -29,7 +29,7 @@ Next.js 14 (App Router) · TypeScript · Tailwind CSS · Lucide · Recharts · F
 
 ## ผล AI ในรอบนี้
 - ใช้ **Google Gemini** จริง (ค่าเริ่มต้น `gemini-2.5-flash`, เปลี่ยนได้ด้วย `GEMINI_MODEL`) ผ่าน API route ฝั่ง server: `/api/ai/analyze-work`, `/api/ai/recommend`, `/api/ai/status`
-- ตั้งค่า `GEMINI_API_KEY` ได้ 2 แบบ: key ของ Google AI Studio (ขึ้นต้น `AIza`) หรือ key ของ OpenRouter (ขึ้นต้น `sk-or-`) ซึ่งจะเรียกโมเดล `google/<GEMINI_MODEL>` ผ่าน OpenRouter — ใน `.env.local` แล้ว **เริ่ม dev server ใหม่** — ห้ามใช้ prefix `NEXT_PUBLIC_`
+- ตั้งค่า `GEMINI_API_KEY` ได้ 2 แบบ: key ของ Google AI Studio (ขึ้นต้น `AIza` หรือรูปแบบใหม่ `AQ.`) หรือ key ของ OpenRouter (ขึ้นต้น `sk-or-`) ซึ่งจะเรียกโมเดล `google/<GEMINI_MODEL>` ผ่าน OpenRouter — ใน `.env.local` แล้ว **เริ่ม dev server ใหม่** — ห้ามใช้ prefix `NEXT_PUBLIC_`
 - เมื่อเข้าสู่ระบบ ระบบจะส่งงานที่ยังไม่มีผลวิเคราะห์ให้ Gemini อัตโนมัติ (ครั้งละ 6 งาน) และขอคำแนะนำงานพัฒนาเมื่อเปิดหน้า แผนพัฒนา
 - ผล AI เก็บใน Firestore (`aiAnalyses`, `recommendations`) พร้อมชื่อโมเดล — **Reset** จะคืนสถานะการตรวจสอบผลวิเคราะห์งานเป็น "รอตรวจ" โดยไม่เรียก AI ซ้ำ และคืนสถานะคำแนะนำงานพัฒนาเป็น "แนะนำ" — Demo จึงได้ผลเดิมทุกครั้ง (ถ้าต้องการคำแนะนำใหม่ให้กด "ให้ AI แนะนำงานเพิ่ม") ถ้าต้องการผลใหม่ให้กด "วิเคราะห์ใหม่ด้วย AI" ในหน้า จับคู่งานกับ JD
 - ถ้ายังไม่ได้ตั้งค่าหรือเรียก Gemini ไม่ได้ ระบบใช้ตัววิเคราะห์สำรองแบบกฎ (`rule-fallback`) และแสดงแถบแจ้งเตือน — เมื่อเชื่อม Gemini ได้แล้ว ผลสำรองที่ยังไม่มีคนตรวจจะถูกวิเคราะห์ใหม่ด้วย Gemini อัตโนมัติ

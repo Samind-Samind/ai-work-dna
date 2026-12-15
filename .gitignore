@@ -30,3 +30,7 @@ next-env.d.ts
 
 # ไฟล์เอกสารทำงานส่วนตัว (ไม่เก็บใน repo)
 docs/*.xlsx
+
+# Demo video tooling (ไฟล์ทำงาน ไม่เก็บใน repo)
+demo-video/.chrome-profile/
+demo-video/out/

@@ -1,7 +1,7 @@
 // =====================================================================
 // Gemini client (server-only) — เรียกผ่าน REST เพื่อไม่ต้องเพิ่ม dependency
 // รองรับ 2 ช่องทาง เลือกจากรูปแบบของ GEMINI_API_KEY:
-//   - Google AI Studio  (key ขึ้นต้น "AIza")   → generativelanguage.googleapis.com
+//   - Google AI Studio  (key ขึ้นต้น "AIza" หรือรูปแบบใหม่ "AQ.") → generativelanguage.googleapis.com
 //   - OpenRouter        (key ขึ้นต้น "sk-or-") → openrouter.ai (โมเดล google/gemini-*)
 // API key อ่านจาก GEMINI_API_KEY ฝั่ง server เท่านั้น ห้ามส่งไป browser
 // =====================================================================
@@ -13,7 +13,7 @@ const apiKey = () => (process.env.GEMINI_API_KEY ?? "").trim();
 
 function provider(): Provider | null {
   const k = apiKey();
-  if (/^AIza[0-9A-Za-z_-]{20,}$/.test(k)) return "google";
+  if (/^(AIza|AQ\.)[0-9A-Za-z_.-]{20,}$/.test(k)) return "google";
   if (/^sk-or-[0-9A-Za-z_-]{20,}$/.test(k)) return "openrouter";
   return null; // ยังเป็นข้อความตัวอย่าง หรือรูปแบบไม่ถูกต้อง
 }
