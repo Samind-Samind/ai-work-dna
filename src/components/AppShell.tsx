@@ -10,6 +10,7 @@ import {
   Compass,
   Dna,
   FileStack,
+  FlaskConical,
   FolderKanban,
   GitCompareArrows,
   History,
@@ -56,6 +57,7 @@ const PERSONAL: NavItem[] = [
 const MANAGER: NavItem[] = [
   { href: "/team", label: "ภาพรวมทีม", icon: Users, tone: "indigo" },
   { href: "/approvals", label: "รายการรอรับรอง", icon: ClipboardList, tone: "orange" },
+  { href: "/ai-evaluation", label: "ความแม่นยำของ AI", icon: FlaskConical, tone: "violet" },
 ];
 
 const COMMON: NavItem[] = [
