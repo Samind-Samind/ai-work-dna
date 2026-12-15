@@ -1,4 +1,4 @@
-import type { EvidenceStatus, PlanStatus, ReviewStatus, WorkStatus, WorkType } from "@/types";
+import type { EvidenceStatus, PlanStatus, ProjectStatus, ReviewStatus, WorkStatus, WorkType } from "@/types";
 
 const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 
@@ -16,6 +16,7 @@ export function thDateTime(iso: string): string {
 }
 
 export const WORK_STATUS: Record<WorkStatus, string> = { done: "เสร็จแล้ว", in_progress: "กำลังดำเนินการ", not_started: "ยังไม่เริ่ม" };
+export const PROJECT_STATUS: Record<ProjectStatus, string> = { planning: "วางแผน", in_progress: "กำลังดำเนินการ", completed: "เสร็จสิ้น" };
 export const WORK_TYPE: Record<WorkType, string> = { planned: "งานตามแผน", urgent: "งานแทรก / งานด่วน", additional: "งานเพิ่มเติม" };
 export const EVIDENCE_STATUS: Record<EvidenceStatus, string> = { draft: "ร่าง", pending: "รอรับรอง", approved: "รับรองแล้ว", rejected: "ไม่รับรอง" };
 export const REVIEW_STATUS: Record<ReviewStatus, string> = { pending: "รอตรวจสอบ", accepted: "ยอมรับแล้ว", edited: "แก้ไขแล้ว", rejected: "ปฏิเสธแล้ว" };

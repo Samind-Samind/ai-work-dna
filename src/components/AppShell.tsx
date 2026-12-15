@@ -10,6 +10,7 @@ import {
   Compass,
   Dna,
   FileStack,
+  FolderKanban,
   GitCompareArrows,
   History,
   LayoutDashboard,
@@ -24,26 +25,43 @@ import { useData } from "@/context/DataContext";
 import { Badge, Modal, cn } from "./ui";
 import { AiStatusBar } from "./AiStatusBar";
 
-type NavItem = { href: string; label: string; code?: string; icon: typeof Users };
+type Tone = "sky" | "blue" | "violet" | "amber" | "emerald" | "cyan" | "teal" | "indigo" | "orange" | "pink" | "slate";
+type NavItem = { href: string; label: string; icon: typeof Users; tone: Tone };
+
+/** สีไอคอนเมนู: [ปกติ, หน้าที่เปิดอยู่] — เขียนเต็มเพื่อให้ Tailwind สร้าง class ได้ */
+const TONE: Record<Tone, [string, string]> = {
+  sky: ["bg-sky-500/15 text-sky-300", "bg-sky-500 text-white"],
+  blue: ["bg-blue-500/15 text-blue-300", "bg-blue-500 text-white"],
+  violet: ["bg-violet-500/15 text-violet-300", "bg-violet-500 text-white"],
+  amber: ["bg-amber-500/15 text-amber-300", "bg-amber-500 text-navy"],
+  emerald: ["bg-emerald-500/15 text-emerald-300", "bg-emerald-500 text-white"],
+  cyan: ["bg-cyan-500/15 text-cyan-300", "bg-cyan-500 text-navy"],
+  teal: ["bg-teal-500/15 text-teal-300", "bg-teal-500 text-white"],
+  indigo: ["bg-indigo-500/15 text-indigo-300", "bg-indigo-500 text-white"],
+  orange: ["bg-orange-500/15 text-orange-300", "bg-orange-500 text-white"],
+  pink: ["bg-pink-500/15 text-pink-300", "bg-pink-500 text-white"],
+  slate: ["bg-slate-400/15 text-slate-300", "bg-slate-400 text-navy"],
+};
 
 const PERSONAL: NavItem[] = [
-  { href: "/dashboard", label: "My WorkDNA", code: "01", icon: LayoutDashboard },
-  { href: "/work", label: "งานและโครงการ", code: "02", icon: Briefcase },
-  { href: "/mapping", label: "AI Work Mapping", code: "03", icon: GitCompareArrows },
-  { href: "/out-of-jd", label: "งานนอก JD", code: "04", icon: ScanSearch },
-  { href: "/capability", label: "Capability & Evidence", code: "05", icon: BadgeCheck },
-  { href: "/career", label: "Career Navigator", code: "06", icon: Compass },
-  { href: "/development", label: "AI Development Plan", code: "07", icon: Sprout },
+  { href: "/dashboard", label: "ภาพรวมของฉัน", icon: LayoutDashboard, tone: "sky" },
+  { href: "/work", label: "งานและโครงการ", icon: Briefcase, tone: "blue" },
+  { href: "/mapping", label: "จับคู่งานกับ JD", icon: GitCompareArrows, tone: "violet" },
+  { href: "/out-of-jd", label: "งานนอก JD", icon: ScanSearch, tone: "amber" },
+  { href: "/capability", label: "ความสามารถและหลักฐาน", icon: BadgeCheck, tone: "emerald" },
+  { href: "/career", label: "เส้นทางอาชีพ", icon: Compass, tone: "cyan" },
+  { href: "/development", label: "แผนพัฒนา", icon: Sprout, tone: "teal" },
 ];
 
 const MANAGER: NavItem[] = [
-  { href: "/team", label: "Team Workforce Intelligence", code: "08", icon: Users },
-  { href: "/approvals", label: "รายการรอรับรอง", icon: ClipboardList },
+  { href: "/team", label: "ภาพรวมทีม", icon: Users, tone: "indigo" },
+  { href: "/approvals", label: "รายการรอรับรอง", icon: ClipboardList, tone: "orange" },
 ];
 
 const COMMON: NavItem[] = [
-  { href: "/jd", label: "JD & Competency", icon: FileStack },
-  { href: "/audit", label: "Audit Log", icon: History },
+  { href: "/projects", label: "โครงการ", icon: FolderKanban, tone: "pink" },
+  { href: "/jd", label: "JD และสมรรถนะ", icon: FileStack, tone: "sky" },
+  { href: "/audit", label: "ประวัติการใช้งาน", icon: History, tone: "slate" },
 ];
 
 function NavLinks({ items, pathname, badge }: { items: NavItem[]; pathname: string; badge?: Record<string, number> }) {
@@ -56,13 +74,15 @@ function NavLinks({ items, pathname, badge }: { items: NavItem[]; pathname: stri
             <Link
               href={n.href}
               className={cn(
-                "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition",
+                "flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition",
                 active ? "bg-white/10 font-medium text-white" : "text-slate-400 hover:bg-white/5 hover:text-white",
               )}
             >
-              <n.icon className="h-4 w-4 shrink-0" />
+              <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition", TONE[n.tone][active ? 1 : 0])}>
+                <n.icon className="h-4 w-4" />
+              </span>
               <span className="flex-1 truncate">{n.label}</span>
-              {badge?.[n.href] ? <span className="rounded-full bg-amber-500 px-1.5 text-[10px] font-semibold text-navy">{badge[n.href]}</span> : n.code && <span className="text-[10px] text-slate-500">{n.code}</span>}
+              {badge?.[n.href] ? <span className="rounded-full bg-amber-500 px-1.5 text-[10px] font-semibold text-navy">{badge[n.href]}</span> : null}
             </Link>
           </li>
         );
@@ -161,10 +181,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               </label>
             )}
             {account?.linkedBy === "demo-persona" && (
-              <label className="flex items-center gap-2 text-xs text-slate-500" title="โหมด Demo: บัญชีนี้ยังไม่ผูกกับข้อมูลบุคลากร">
-                <Badge tone="amber">โหมด Demo</Badge>
+              <label className="flex items-center gap-2 text-xs text-slate-500" title="บัญชีนี้ยังไม่ผูกกับข้อมูลบุคลากร — เลือกบทบาทตัวอย่างได้">
                 <select
                   className="input w-auto py-1.5"
+                  aria-label="เลือกบทบาทตัวอย่าง"
                   value={account.employeeId}
                   onChange={async (e) => {
                     const id = e.target.value;
@@ -178,7 +198,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </label>
             )}
             <button className="btn-outline py-1.5 text-xs" onClick={() => setConfirmReset(true)}>
-              <RotateCcw className="h-3.5 w-3.5" /> Reset Demo
+              <RotateCcw className="h-3.5 w-3.5" /> Reset
             </button>
             <button className="btn-ghost py-1.5 text-xs" onClick={signOut}>
               <LogOut className="h-3.5 w-3.5" /> ออกจากระบบ
@@ -201,15 +221,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
 
-      <Modal open={confirmReset} onClose={() => setConfirmReset(false)} title="คืนค่าข้อมูล Demo">
+      <Modal open={confirmReset} onClose={() => setConfirmReset(false)} title="คืนค่าข้อมูลตั้งต้น">
         <p className="text-sm text-slate-600">
-          ระบบจะคืนค่าข้อมูลงาน Evidence ผลวิเคราะห์ AI คำแนะนำ และแผนพัฒนากลับเป็นข้อมูลตั้งต้นของ Demo
-          งานและ Evidence ที่เพิ่มระหว่างทดลองจะถูกลบ ส่วน Audit Log จะถูกเก็บไว้ตามเดิม
+          ระบบจะคืนค่าข้อมูลงาน Evidence ผลวิเคราะห์ AI คำแนะนำ และแผนพัฒนากลับเป็นข้อมูลตั้งต้น
+          งานและหลักฐานที่เพิ่มระหว่างทดลองจะถูกลบ ส่วนประวัติการใช้งานจะถูกเก็บไว้ตามเดิม
         </p>
         <div className="mt-5 flex justify-end gap-2">
           <button className="btn-ghost" onClick={() => setConfirmReset(false)}>ยกเลิก</button>
           <button className="btn-primary" disabled={resetting} onClick={doReset}>
-            <RotateCcw className="h-4 w-4" /> {resetting ? "กำลังคืนค่า..." : "ยืนยัน Reset Demo"}
+            <RotateCcw className="h-4 w-4" /> {resetting ? "กำลังคืนค่า..." : "ยืนยัน Reset"}
           </button>
         </div>
       </Modal>

@@ -8,7 +8,7 @@ import { employees, positions } from "@/data/seedData";
 
 const PERSONAS = [
   { id: "E001", icon: UserRound, role: "บุคลากร", desc: "ดูงานของตนเอง งานนอก JD, Capability, เส้นทางอาชีพ และแผนพัฒนา" },
-  { id: "E002", icon: Users, role: "หัวหน้างาน", desc: "ดูภาพรวมทีม Hidden Talent, Capability Gap และรับรอง Evidence / แผนพัฒนา" },
+  { id: "E002", icon: Users, role: "หัวหน้างาน", desc: "ดูภาพรวมทีม ศักยภาพที่ซ่อนอยู่ ช่องว่างความสามารถ และรับรองหลักฐาน / แผนพัฒนา" },
 ];
 
 function GoogleIcon() {
@@ -59,7 +59,7 @@ export default function LoginPage() {
             {[
               { icon: Briefcase, t: "งานที่ทำจริง", d: "เริ่มจากงานและหลักฐานผลงาน ไม่ใช่ Skill ที่กรอกเอง" },
               { icon: Search, t: "ค้นพบงานนอก JD", d: "เห็นความรับผิดชอบใหม่และศักยภาพที่ซ่อนอยู่" },
-              { icon: TrendingUp, t: "เติบโตด้วยงานจริง", d: "AI แนะนำงานที่ช่วยปิด Capability Gap" },
+              { icon: TrendingUp, t: "เติบโตด้วยงานจริง", d: "AI แนะนำงานที่ช่วยปิดช่องว่างความสามารถ" },
             ].map(({ icon: I, t, d }) => (
               <div key={t} className="flex gap-3">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10">
@@ -73,7 +73,7 @@ export default function LoginPage() {
             ))}
           </div>
         </div>
-        <div className="relative text-xs text-slate-500">AI Innovation Challenge 2026 · From Work Evidence to Workforce Intelligence.</div>
+        <div className="relative text-xs text-slate-500">From Work Evidence to Workforce Intelligence.</div>
       </div>
 
       {/* Sign-in panel */}
@@ -87,7 +87,7 @@ export default function LoginPage() {
             <div>
               <h2 className="text-2xl font-semibold text-navy">เลือกบทบาทเพื่อทดลองใช้งาน</h2>
               <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                ยังไม่พบข้อมูลบุคลากรที่ผูกกับอีเมล <b>{user?.email}</b> — ในโหมด Demo คุณสามารถเลือกบทบาทตัวอย่างด้านล่างเพื่อทดลองใช้งานได้
+                ยังไม่พบข้อมูลบุคลากรที่ผูกกับอีเมล <b>{user?.email}</b> — คุณสามารถเลือกบทบาทตัวอย่างด้านล่างเพื่อทดลองใช้งานได้
               </div>
               <div className="mt-5 space-y-3">
                 {PERSONAS.map((p) => {

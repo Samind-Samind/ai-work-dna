@@ -26,10 +26,10 @@ export default function CapabilityPage() {
   return (
     <div>
       <SubjectBanner />
-      <PageHeader code="05 — CAPABILITY & EVIDENCE" title="ความสามารถที่สร้างจากงานจริง" subtitle={`ระดับปัจจุบันนับจาก Evidence ที่หัวหน้ารับรองแล้วเท่านั้น · เป้าหมายตาม JD ${target?.title ?? "-"}`} />
+      <PageHeader code="05 — ความสามารถและหลักฐาน" title="ความสามารถที่สร้างจากงานจริง" subtitle={`ระดับปัจจุบันนับจาก Evidence ที่หัวหน้ารับรองแล้วเท่านั้น · เป้าหมายตาม JD ${target?.title ?? "-"}`} />
       <AIDisclaimer className="mb-4" />
 
-      <Card title="Capability Profile" icon={<BadgeCheck className="h-4 w-4 text-emerald-600" />}>
+      <Card title="โปรไฟล์ความสามารถ" icon={<BadgeCheck className="h-4 w-4 text-emerald-600" />}>
         <div className="mb-3 flex flex-wrap gap-4 text-xs text-slate-500">
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-5 rounded-sm bg-royal" /> ระดับที่มี Evidence รับรอง</span>
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-5 rounded-sm bg-amber-300" /> รอรับรอง</span>

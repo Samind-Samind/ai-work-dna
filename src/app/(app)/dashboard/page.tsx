@@ -25,14 +25,14 @@ export default function DashboardPage() {
     <div>
       <SubjectBanner />
       <PageHeader
-        code="01 — MY WORKDNA"
+        code="01 — ภาพรวมของฉัน"
         title={`สวัสดี คุณ${subject.nickname}`}
         subtitle={`${pos?.title} (${pos?.titleTh}) · ระดับ ${subject.level} · ${subject.department}`}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label={target ? `Career Readiness → ${target.title}` : "Career Readiness"}
+          label={target ? `ความพร้อมสู่ ${target.title}` : "ความพร้อมสู่ตำแหน่งเป้าหมาย"}
           value={r ? `${r.percent}%` : "—"}
           hint={r ? `${r.strengths.length} จุดแข็ง · ${r.gaps.length} Gap` : "ยังไม่ได้เลือกตำแหน่งเป้าหมาย"}
           tone="blue"
@@ -40,13 +40,13 @@ export default function DashboardPage() {
         />
         <StatCard label="งานนอก JD ปัจจุบัน" value={`${o.percent}%`} hint={`${o.outCount} จาก ${o.total} งาน · ${ANALYSIS_PERIOD.label}`} tone="amber" icon={<ScanSearch className="h-4 w-4" />} />
         <StatCard label="งานทั้งหมด" value={works.length} hint={`${works.filter((w) => w.status === "in_progress").length} กำลังทำ · ${works.filter((w) => w.status === "not_started").length} งานอนาคต`} icon={<Briefcase className="h-4 w-4" />} />
-        <StatCard label="Capability ที่มี Evidence รับรอง" value={profile.filter((p) => p.level > 0).length} hint={`Evidence รับรองแล้ว ${ds.evidence.filter((e) => e.employeeId === subject.id && e.status === "approved").length} รายการ`} tone="emerald" icon={<BadgeCheck className="h-4 w-4" />} />
+        <StatCard label="ความสามารถที่มีหลักฐานรับรอง" value={profile.filter((p) => p.level > 0).length} hint={`หลักฐานรับรองแล้ว ${ds.evidence.filter((e) => e.employeeId === subject.id && e.status === "approved").length} รายการ`} tone="emerald" icon={<BadgeCheck className="h-4 w-4" />} />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-navy">AI Insight</h2>
+            <h2 className="text-base font-semibold text-navy">ข้อค้นพบจาก AI</h2>
             <span className="text-xs text-slate-500">ทุกข้อสรุปย้อนกลับไปดูงานและ Evidence ต้นทางได้</span>
           </div>
           <AIDisclaimer />
@@ -87,12 +87,12 @@ export default function DashboardPage() {
                 ))}
               </ul>
               <Link href="/career" className="mt-4 flex items-center gap-1 text-sm font-medium text-royal hover:underline">
-                เปิด Career Navigator <ArrowRight className="h-4 w-4" />
+                เปิดเส้นทางอาชีพ <ArrowRight className="h-4 w-4" />
               </Link>
             </Card>
           )}
 
-          <Card title="Project ที่มีส่วนร่วม" icon={<FolderKanban className="h-4 w-4 text-royal" />}>
+          <Card title="โครงการที่มีส่วนร่วม" icon={<FolderKanban className="h-4 w-4 text-royal" />}>
             <ul className="space-y-3">
               {projects.map((p) => (
                 <li key={p.id}>

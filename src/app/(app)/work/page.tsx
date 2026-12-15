@@ -55,7 +55,7 @@ function WorkPageInner() {
     <div>
       <SubjectBanner />
       <PageHeader
-        code="02 — MY WORK / PROJECT OVERVIEW"
+        code="02 — งานและโครงการ"
         title="งานและโครงการ"
         subtitle="งานอดีต ปัจจุบัน อนาคต และงานแทรก — ข้อมูลตั้งต้นของการวิเคราะห์ทั้งหมด"
         right={
@@ -131,7 +131,7 @@ function WorkPageInner() {
         </div>
 
         <div className="space-y-6">
-          <Card title="ชั่วโมงตามประเภทงานต่อ Project" icon={<FolderKanban className="h-4 w-4 text-royal" />}>
+          <Card title="ชั่วโมงตามประเภทงานในแต่ละโครงการ" icon={<FolderKanban className="h-4 w-4 text-royal" />}>
             <div className="h-56">
               <ResponsiveContainer>
                 <BarChart data={hoursByProject} margin={{ left: -20, right: 8 }}>
@@ -213,7 +213,7 @@ function AddWorkModal({ open, onClose, onSave, projects }: { open: boolean; onCl
         <div className="sm:col-span-2"><label className="label">ผลลัพธ์</label><input className="input" value={f.outcome} onChange={(e) => set("outcome", e.target.value)} /></div>
         <div className="sm:col-span-2"><label className="label">หมายเหตุ</label><input className="input" value={f.note} onChange={(e) => set("note", e.target.value)} /></div>
       </div>
-      <p className="mt-3 text-xs text-slate-500">หลังบันทึก AI จะวิเคราะห์งานเบื้องต้นทันที และคุณตรวจสอบ / แก้ไขผลได้ที่หน้า AI Work Mapping</p>
+      <p className="mt-3 text-xs text-slate-500">หลังบันทึก AI จะวิเคราะห์งานเบื้องต้นทันที และคุณตรวจสอบ / แก้ไขผลได้ที่หน้าจับคู่งานกับ JD</p>
       {err && <p className="mt-2 text-sm text-rose-600">{err}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <button className="btn-ghost" onClick={onClose}>ยกเลิก</button>

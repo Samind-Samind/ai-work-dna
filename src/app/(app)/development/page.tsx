@@ -66,8 +66,8 @@ export default function DevelopmentPage() {
     return (
       <div>
         <SubjectBanner />
-        <PageHeader code="07 — AI DEVELOPMENT PLAN" title="ฉันควรทำอะไรต่อเพื่อพัฒนาตัวเอง?" />
-        <EmptyState>กรุณาเลือกตำแหน่งเป้าหมายในหน้า Career Navigator ก่อน</EmptyState>
+        <PageHeader code="07 — แผนพัฒนาด้วย AI" title="ฉันควรทำอะไรต่อเพื่อพัฒนาตัวเอง?" />
+        <EmptyState>กรุณาเลือกตำแหน่งเป้าหมายในหน้าเส้นทางอาชีพก่อน</EmptyState>
       </div>
     );
   }
@@ -75,10 +75,10 @@ export default function DevelopmentPage() {
   return (
     <div>
       <SubjectBanner />
-      <PageHeader code="07 — AI DEVELOPMENT PLAN" title="ฉันควรทำอะไรต่อเพื่อพัฒนาตัวเอง?" subtitle={`AI ค้นหา “งานจริง” ที่ช่วยปิด Capability Gap สู่ตำแหน่ง ${target.title}`} />
+      <PageHeader code="07 — แผนพัฒนาด้วย AI" title="ฉันควรทำอะไรต่อเพื่อพัฒนาตัวเอง?" subtitle={`AI ค้นหา “งานจริง” ที่ช่วยปิดช่องว่างความสามารถสู่ตำแหน่ง ${target.title}`} />
       <AIDisclaimer className="mb-6" />
 
-      <Card title={`Capability Gap สู่ ${target.title}`} icon={<Sprout className="h-4 w-4 text-rose-600" />} className="mb-6">
+      <Card title={`ช่องว่างความสามารถสู่ ${target.title}`} icon={<Sprout className="h-4 w-4 text-rose-600" />} className="mb-6">
         <div className="grid gap-3 md:grid-cols-3">
           {r.gaps.length === 0 && <div className="text-sm text-emerald-700">ไม่พบช่องว่าง — ทุก Competency มี Evidence ถึงระดับที่คาดหวัง</div>}
           {r.gaps.map((g) => (
@@ -102,7 +102,7 @@ export default function DevelopmentPage() {
               <button
                 className="btn-outline text-xs"
                 disabled={!aiStatus?.configured || !!aiJob?.running || r.gaps.length === 0}
-                title="แทนคำแนะนำที่ยังไม่ได้ตัดสินใจ ด้วยคำแนะนำใหม่จาก Capability Gap ล่าสุด"
+                title="แทนคำแนะนำที่ยังไม่ได้ตัดสินใจ ด้วยคำแนะนำใหม่จากช่องว่างความสามารถล่าสุด"
                 onClick={() => generateRecommendations(subject.id, target.id, { replace: true })}
               >
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -122,7 +122,7 @@ export default function DevelopmentPage() {
           {recs.length === 0 && (
             <EmptyState>
               {aiJob?.running && aiJob.kind === "recommend"
-                ? "AI กำลังค้นหางานจริงที่ช่วยปิด Capability Gap..."
+                ? "AI กำลังค้นหางานจริงที่ช่วยปิดช่องว่างความสามารถ..."
                 : aiStatus?.configured
                   ? "ยังไม่มีคำแนะนำสำหรับตำแหน่งเป้าหมายนี้"
                   : "ต้องเชื่อมต่อ Gemini ก่อนจึงจะขอคำแนะนำงานพัฒนาได้"}

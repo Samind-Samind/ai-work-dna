@@ -18,7 +18,7 @@ export default function OutOfJdPage() {
   return (
     <div>
       <SubjectBanner />
-      <PageHeader code="04 — OUT-OF-JD DISCOVERY" title="งานที่ทำจริงแต่ไม่อยู่ใน JD ปัจจุบัน" subtitle={`เทียบกับ JD ${pos?.title} · ${ANALYSIS_PERIOD.label}`} />
+      <PageHeader code="04 — ค้นหางานนอก JD" title="งานที่ทำจริงแต่ไม่อยู่ใน JD ปัจจุบัน" subtitle={`เทียบกับ JD ${pos?.title} · ${ANALYSIS_PERIOD.label}`} />
 
       {/* Wow headline */}
       <div className="card mb-6 overflow-hidden">
@@ -51,7 +51,7 @@ export default function OutOfJdPage() {
         <StatCard label="Evidence รองรับ (รับรองแล้ว)" value={evCount} tone="emerald" />
       </div>
 
-      <h2 className="mb-3 text-base font-semibold text-navy">Hidden Capability — งานนอก JD สะท้อนศักยภาพของตำแหน่งใด</h2>
+      <h2 className="mb-3 text-base font-semibold text-navy">ศักยภาพที่ซ่อนอยู่ — งานนอก JD สะท้อนความสามารถของตำแหน่งใด</h2>
       <div className="mb-8 grid gap-4 md:grid-cols-3">
         {o.hidden.length === 0 && <EmptyState>ไม่พบงานนอก JD</EmptyState>}
         {o.hidden.map((h) => (

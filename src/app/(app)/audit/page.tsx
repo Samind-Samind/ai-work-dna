@@ -14,7 +14,7 @@ export default function AuditPage() {
   const emp = (id: string | null) => ds.employees.find((e) => e.id === id)?.nickname ?? "-";
   return (
     <div>
-      <PageHeader title="Audit Log" subtitle={`บันทึกการใช้งาน การตัดสินใจต่อผล AI และการรับรอง (FR-025) — ${isManager ? "ทั้งทีม" : "เฉพาะข้อมูลของคุณ"} · บันทึกถาวร แก้ไขหรือลบไม่ได้`} />
+      <PageHeader title="ประวัติการใช้งาน" subtitle={`บันทึกการใช้งาน การตัดสินใจต่อผล AI และการรับรอง (FR-025) — ${isManager ? "ทั้งทีม" : "เฉพาะข้อมูลของคุณ"} · บันทึกถาวร แก้ไขหรือลบไม่ได้`} />
       <Card icon={<History className="h-4 w-4 text-royal" />} title={`${logs.length} รายการ`}>
         {logs.length === 0 ? (
           <EmptyState>ยังไม่มีบันทึก</EmptyState>

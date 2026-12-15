@@ -21,7 +21,7 @@ export default function CareerPage() {
   return (
     <div>
       <SubjectBanner />
-      <PageHeader code="06 — CAREER NAVIGATOR" title="เส้นทางการเติบโตจากงานจริง" subtitle="เปรียบเทียบความสามารถที่มี Evidence รับรองกับระดับที่ JD ตำแหน่งเป้าหมายคาดหวัง" />
+      <PageHeader code="06 — เส้นทางอาชีพ" title="เส้นทางการเติบโตจากงานจริง" subtitle="เปรียบเทียบความสามารถที่มี Evidence รับรองกับระดับที่ JD ตำแหน่งเป้าหมายคาดหวัง" />
       <AIDisclaimer className="mb-6" />
 
       <div className="grid gap-6 lg:grid-cols-3">

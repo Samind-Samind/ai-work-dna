@@ -21,7 +21,9 @@ import type {
   DevelopmentPlan,
   Employee,
   Evidence,
+  JobDescription,
   PlanItem,
+  Project,
   Recommendation,
   ReviewStatus,
   WorkItem,
@@ -77,6 +79,10 @@ interface DataValue {
   submitPlan: (planId: string) => Promise<void>;
   reviewPlan: (planId: string, approve: boolean, note: string) => Promise<void>;
   resetDemo: () => Promise<void>;
+  /** บันทึก JD (สร้าง Version ใหม่ / แก้ไข Version ที่ยังไม่เปิดใช้) — activate = เปิดใช้ Version นี้แทนฉบับเดิม */
+  saveJd: (jd: JobDescription, opts?: { activate?: boolean; isNew?: boolean }) => Promise<void>;
+  activateJd: (jdId: string) => Promise<void>;
+  saveProject: (project: Project, isNew: boolean) => Promise<void>;
   aiStatus: AiStatus | null;
   aiJob: AiJob | null;
   dismissAiJob: () => void;
@@ -484,6 +490,65 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [ds.developmentPlans, account, audit],
   );
 
+  // ----- JD (FR-002) และ Project (FR-007): หัวหน้างานเป็นผู้แก้ไข -----
+  const activateJd = useCallback(
+    async (jdId: string) => {
+      const jd = ds.jobDescriptions.find((j) => j.id === jdId);
+      if (!jd) return;
+      const db = firestore();
+      const batch = writeBatch(db);
+      // BR-001: ตำแหน่งหนึ่งใช้ JD ได้ครั้งละ 1 Version
+      ds.jobDescriptions
+        .filter((j) => j.positionId === jd.positionId)
+        .forEach((j) => batch.update(doc(db, COL.jobDescriptions, j.id), { active: j.id === jdId }));
+      await batch.commit();
+      const pos = ds.positions.find((p) => p.id === jd.positionId)?.title ?? jd.positionId;
+      await audit({ action: "เปิดใช้ JD Version ใหม่", target: `JD ${pos} v${jd.version}`, detail: "AI จะใช้ Version นี้ในการวิเคราะห์งานครั้งถัดไป", result: "edited", employeeId: null });
+    },
+    [ds.jobDescriptions, ds.positions, audit],
+  );
+
+  const saveJd = useCallback(
+    async (jd: JobDescription, opts?: { activate?: boolean; isNew?: boolean }) => {
+      if (!isManager) throw new Error("เฉพาะหัวหน้างานเท่านั้นที่แก้ไข JD ได้");
+      await setDoc(doc(firestore(), COL.jobDescriptions, jd.id), { ...jd, active: false });
+      const pos = ds.positions.find((p) => p.id === jd.positionId)?.title ?? jd.positionId;
+      await audit({
+        action: opts?.isNew ? "สร้าง JD Version ใหม่" : "แก้ไข JD",
+        target: `JD ${pos} v${jd.version}`,
+        detail: `หน้าที่ ${jd.responsibilities.length} ข้อ · Competency ${jd.competencies.length} รายการ`,
+        result: "edited",
+        employeeId: null,
+      });
+      if (opts?.activate) {
+        const db = firestore();
+        const batch = writeBatch(db);
+        ds.jobDescriptions
+          .filter((j) => j.positionId === jd.positionId && j.id !== jd.id)
+          .forEach((j) => batch.update(doc(db, COL.jobDescriptions, j.id), { active: false }));
+        batch.update(doc(db, COL.jobDescriptions, jd.id), { active: true });
+        await batch.commit();
+        await audit({ action: "เปิดใช้ JD Version ใหม่", target: `JD ${pos} v${jd.version}`, detail: "AI จะใช้ Version นี้ในการวิเคราะห์งานครั้งถัดไป", result: "edited", employeeId: null });
+      }
+    },
+    [isManager, ds.jobDescriptions, ds.positions, audit],
+  );
+
+  const saveProject = useCallback(
+    async (project: Project, isNew: boolean) => {
+      if (!isManager) throw new Error("เฉพาะหัวหน้างานเท่านั้นที่แก้ไข Project ได้");
+      await setDoc(doc(firestore(), COL.projects, project.id), project);
+      await audit({
+        action: isNew ? "สร้าง Project" : "แก้ไข Project",
+        target: project.name,
+        detail: `สถานะ: ${project.status} · ความคืบหน้า ${project.progress}% · Milestone ${project.milestones.length} รายการ`,
+        result: isNew ? "info" : "edited",
+        employeeId: null,
+      });
+    },
+    [isManager, audit],
+  );
+
   const resetDemo = useCallback(async () => {
     const db = firestore();
     // ลบเอกสารที่ผู้ใช้สร้างเพิ่ม (ที่มองเห็นตามสิทธิ์) ยกเว้น Audit Log ซึ่งเก็บถาวร
@@ -505,8 +570,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
       .filter((r) => r.status !== "suggested")
       .forEach((r) => restore.update(doc(db, COL.recommendations, r.id), { status: "suggested", decidedAt: null }));
     await restore.commit();
+    // JD Version และ Project ที่สร้างเพิ่มระหว่าง Demo
+    for (const name of [COL.jobDescriptions, COL.projects] as const) {
+      const keep = seedIds(name);
+      await deleteDocs(db, name, (ds[name] as { id: string }[]).map((d) => d.id).filter((id) => !keep.has(id)));
+    }
     await writeSeed(db, { includeAudit: false });
-    await audit({ action: "Reset Demo", target: "ข้อมูลทั้งหมด", detail: `คืนค่าข้อมูลตั้งต้นโดย ${user?.email ?? ""}`, result: "info", employeeId: null });
+    await audit({ action: "Reset ข้อมูลตั้งต้น", target: "ข้อมูลทั้งหมด", detail: `คืนค่าข้อมูลตั้งต้นโดย ${user?.email ?? ""}`, result: "info", employeeId: null });
   }, [ds, audit, user]);
 
   const value = useMemo<DataValue>(
@@ -531,13 +601,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
       submitPlan,
       reviewPlan,
       resetDemo,
+      saveJd,
+      activateJd,
+      saveProject,
       aiStatus,
       aiJob,
       dismissAiJob,
       reanalyzeWorks,
       generateRecommendations,
     }),
-    [ds, loading, error, me, subject, setSubjectId, isManager, addWorkItem, updateWorkStatus, addEvidence, submitEvidence, reviewEvidence, reviewAnalysis, setTargetPosition, decideRecommendation, savePlan, submitPlan, reviewPlan, resetDemo, aiStatus, aiJob, dismissAiJob, reanalyzeWorks, generateRecommendations],
+    [ds, loading, error, me, subject, setSubjectId, isManager, addWorkItem, updateWorkStatus, addEvidence, submitEvidence, reviewEvidence, reviewAnalysis, setTargetPosition, decideRecommendation, savePlan, submitPlan, reviewPlan, resetDemo, saveJd, activateJd, saveProject, aiStatus, aiJob, dismissAiJob, reanalyzeWorks, generateRecommendations],
   );
 
   return <DataCtx.Provider value={value}>{children}</DataCtx.Provider>;

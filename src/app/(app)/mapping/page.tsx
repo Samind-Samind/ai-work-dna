@@ -23,6 +23,8 @@ export default function MappingPage() {
   // วิเคราะห์ใหม่เฉพาะงานที่ยังไม่มีคนตรวจสอบ (ผลที่คนยอมรับ/แก้ไขแล้วไม่ถูกเขียนทับ)
   const redoIds = allWorks.filter((w) => analysisOf(ds, w.id)?.reviewStatus !== "accepted" && analysisOf(ds, w.id)?.reviewStatus !== "edited").map((w) => w.id);
   const waiting = allWorks.filter((w) => !analysisOf(ds, w.id)).length;
+  // ผลวิเคราะห์ที่เทียบกับ JD ฉบับก่อนหน้า (หลังหัวหน้าเปิดใช้ JD Version ใหม่)
+  const staleJd = jd ? allWorks.filter((w) => { const a = analysisOf(ds, w.id); return a && a.currentJdId !== jd.id; }).length : 0;
   const rows = allWorks
     .map((w) => ({ w, a: analysisOf(ds, w.id) }))
     .filter((x) => x.a)
@@ -33,11 +35,16 @@ export default function MappingPage() {
     <div>
       <SubjectBanner />
       <PageHeader
-        code="03 — AI WORK MAPPING"
+        code="03 — จับคู่งานกับ JD"
         title="งานนี้ตรงกับ JD ไหน และ Competency ใด"
         subtitle={`เปรียบเทียบความหมายของงานกับ ${jd ? `JD ${pos?.title} v${jd.version} (ฉบับที่ใช้งานอยู่)` : "JD ปัจจุบัน"} และ JD ตำแหน่งอื่นในองค์กร`}
       />
       <AIDisclaimer className="mb-4" />
+      {staleJd > 0 && (
+        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          มีผลวิเคราะห์ {staleJd} งานที่เทียบกับ JD ฉบับก่อนหน้า — JD {pos?.title} ที่ใช้งานอยู่ตอนนี้คือ Version {jd?.version} กด “วิเคราะห์ใหม่ด้วย AI” เพื่อเทียบกับฉบับปัจจุบัน
+        </div>
+      )}
       <div className="mb-4 flex flex-wrap items-center gap-1.5">
         {([
           ["all", "ทั้งหมด"],

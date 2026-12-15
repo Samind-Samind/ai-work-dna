@@ -43,13 +43,13 @@ export default function TeamPage() {
 
   return (
     <div>
-      <PageHeader code="08 — TEAM WORKFORCE INTELLIGENCE" title={`ทีมของคุณ${me.nickname}`} subtitle={`${me.department} · สมาชิก ${members.length} คน`} />
+      <PageHeader code="08 — ภาพรวมทีม" title={`ทีมของคุณ${me.nickname}`} subtitle={`${me.department} · สมาชิก ${members.length} คน`} />
       <AIDisclaimer className="mb-6" />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="สมาชิกทีม" value={members.length} icon={<Users className="h-4 w-4" />} />
         <StatCard label="งานนอก JD เฉลี่ยของทีม" value={`${avgOut}%`} tone="amber" hint="สัญญาณของศักยภาพใหม่และภาระงานที่ไม่ได้ระบุ" />
-        <StatCard label="Future Capability Gap" value={futureGaps.length} tone="rose" hint={futureGaps.map((g) => g.competency.name).join(", ") || "ไม่มี"} />
+        <StatCard label="ความสามารถที่ทีมยังขาด" value={futureGaps.length} tone="rose" hint={futureGaps.map((g) => g.competency.name).join(", ") || "ไม่มี"} />
         <StatCard label="รายการรอรับรอง" value={pending} tone="blue" hint={<a href="/approvals" className="text-royal hover:underline">ไปที่รายการรอรับรอง →</a>} />
       </div>
 
@@ -63,7 +63,7 @@ export default function TeamPage() {
                 <th className="py-2 pr-3 font-medium">งานปัจจุบัน</th>
                 <th className="py-2 pr-3 font-medium">ภาระงาน / งานแทรก</th>
                 <th className="py-2 pr-3 font-medium">งานนอก JD</th>
-                <th className="py-2 pr-3 font-medium">Readiness → เป้าหมาย</th>
+                <th className="py-2 pr-3 font-medium">ความพร้อม → เป้าหมาย</th>
                 <th className="py-2 pr-3 font-medium">แผนพัฒนา</th>
                 <th className="py-2 font-medium" />
               </tr>
@@ -105,7 +105,7 @@ export default function TeamPage() {
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
         {/* Hidden talent */}
         <div className="space-y-4">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-navy"><Sparkles className="h-4 w-4 text-royal" /> Hidden Talent</h2>
+          <h2 className="flex items-center gap-2 text-base font-semibold text-navy"><Sparkles className="h-4 w-4 text-royal" /> ศักยภาพที่ซ่อนอยู่ในทีม</h2>
           {hiddenTalents.map(({ m, o, h }) => (
             <AIExplainCard
               key={m.id}
@@ -141,7 +141,7 @@ export default function TeamPage() {
             </div>
           </Card>
 
-          <Card title="Future Capability" icon={<Rocket className="h-4 w-4 text-rose-600" />}>
+          <Card title="ความสามารถที่โครงการใหม่ต้องการ" icon={<Rocket className="h-4 w-4 text-rose-600" />}>
             {upcoming.map((p) => (
               <div key={p.id} className="mb-3 text-sm">
                 <div className="font-medium text-navy">{p.name}</div>
@@ -170,7 +170,7 @@ export default function TeamPage() {
       </div>
 
       {/* Capability matrix */}
-      <Card title="Capability ทีม (ระดับที่มี Evidence รับรอง)" className="mt-6">
+      <Card title="ความสามารถของทีม (ระดับที่มีหลักฐานรับรอง)" className="mt-6">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm">
             <thead>
