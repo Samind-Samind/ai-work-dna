@@ -4,6 +4,7 @@ import { GEMINI_MODEL, GeminiError, SYSTEM_GUARDRAILS, generateJson, humanize, v
 import type { RecommendItem, RecommendRequest, RecommendResult } from "@/lib/aiContract";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const SCHEMA = {
   type: "OBJECT",
