@@ -4,7 +4,7 @@ import { Fragment, useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronUp, FlaskConical, Info, XCircle } from "lucide-react";
 import { useData } from "@/context/DataContext";
 import { evaluateAi, type WorkEval } from "@/lib/evaluation";
-import { Badge, Card, EmptyState, PageHeader, StatCard, cn } from "@/components/ui";
+import { Badge, Card, EmptyState, PageHeader, StatCard, cn, useHumanize } from "@/components/ui";
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
@@ -186,6 +186,7 @@ export default function AiEvaluationPage() {
 }
 
 function Detail({ e, compName }: { e: WorkEval; compName: (id: string) => string }) {
+  const h = useHumanize();
   const list = (items: { competencyId: string; level: number }[]) =>
     items.length ? items.map((c) => `${compName(c.competencyId)} ระดับ ${c.level}`).join(", ") : "—";
   return (
@@ -193,12 +194,12 @@ function Detail({ e, compName }: { e: WorkEval; compName: (id: string) => string
       <div>
         <div className="mb-1 font-semibold text-slate-500">ผลที่คาดหวัง</div>
         <div className="text-slate-700">{list(e.expected.competencies)}</div>
-        <div className="mt-1 text-slate-500">{e.expected.reasoning}</div>
+        <div className="mt-1 text-slate-500">{h(e.expected.reasoning)}</div>
       </div>
       <div>
         <div className="mb-1 font-semibold text-slate-500">AI</div>
         <div className="text-slate-700">{list(e.ai.competencies)}</div>
-        <div className="mt-1 text-slate-500">{e.ai.reasoning}</div>
+        <div className="mt-1 text-slate-500">{h(e.ai.reasoning)}</div>
       </div>
       {e.levelDiffs.some((d) => d.ai !== d.expected) && (
         <div className="md:col-span-2">

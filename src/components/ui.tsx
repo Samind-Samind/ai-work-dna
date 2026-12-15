@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   Brain,
@@ -22,6 +22,7 @@ import { EVIDENCE_STATUS, REVIEW_STATUS, thDate } from "@/lib/format";
 import { GAP_LABEL, type GapStatus } from "@/lib/analysis";
 import type { Evidence, EvidenceStatus, ReviewStatus, WorkItem } from "@/types";
 import { ModelTag } from "./AiStatusBar";
+import { codeDictionary, humanize } from "@/lib/humanize";
 
 export function cn(...c: (string | number | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -32,7 +33,7 @@ export function PageHeader({ code, title, subtitle, right }: { code?: string; ti
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        {code && <div className="mb-1 text-xs font-semibold tracking-wider text-royal">{code}</div>}
+        {code && <div className="mb-1 text-xs font-semibold tracking-wider text-royal">{code.replace(/^\d+\s*—\s*/, "")}</div>}
         <h1 className="text-2xl font-semibold text-navy">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
       </div>
@@ -413,4 +414,11 @@ export function Loading({ text = "กำลังโหลดข้อมูล.
       {text}
     </div>
   );
+}
+
+/** แปลงรหัสภายใน (เช่น JD-QA-v1, C-REQ) ในข้อความของ AI ที่บันทึกไว้ก่อนหน้า ให้เป็นชื่อที่อ่านเข้าใจตอนแสดงผล */
+export function useHumanize() {
+  const { ds } = useData();
+  const dict = useMemo(() => codeDictionary(ds), [ds.competencies, ds.positions, ds.projects, ds.jobDescriptions]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useCallback((t: string | null | undefined) => (t ? humanize(t, dict) : ""), [dict]);
 }

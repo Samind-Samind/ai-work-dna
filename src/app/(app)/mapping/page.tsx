@@ -5,13 +5,14 @@ import { Loader2, PencilRuler, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useData } from "@/context/DataContext";
 import { activeJd, analysisOf, evidenceOf, worksOf } from "@/lib/analysis";
 import { WORK_TYPE } from "@/lib/format";
-import { AIDisclaimer, AIExplainCard, Badge, EmptyState, LevelDots, Modal, PageHeader, ReviewActions, SubjectBanner, cn } from "@/components/ui";
+import { AIDisclaimer, AIExplainCard, Badge, EmptyState, LevelDots, Modal, PageHeader, ReviewActions, SubjectBanner, cn, useHumanize } from "@/components/ui";
 import type { CompetencyMapping, JobDescription, RelatedPosition, WorkAnalysis, WorkItem } from "@/types";
 
 type F = "all" | "pending" | "out" | "in";
 
 export default function MappingPage() {
   const { ds, subject, reviewAnalysis, reanalyzeWorks, aiStatus, aiJob } = useData();
+  const h = useHumanize();
   const [f, setF] = useState<F>("all");
   const [manual, setManual] = useState<{ w: WorkItem; a: WorkAnalysis } | null>(null);
   if (!subject) return null;
@@ -96,7 +97,7 @@ export default function MappingPage() {
               }
               found={
                 <div className="space-y-2">
-                  <p>{an.found}</p>
+                  <p>{h(an.found)}</p>
                   <div>
                     <div className="text-xs font-medium text-slate-500">หน้าที่ใน JD ปัจจุบันที่เกี่ยวข้อง</div>
                     {an.matchedResponsibilityIds.length ? (
@@ -115,7 +116,7 @@ export default function MappingPage() {
               }
               reasoning={
                 <div className="space-y-2">
-                  <p>{an.reasoning}</p>
+                  <p>{h(an.reasoning)}</p>
                   {an.relatedPositions.length > 0 && (
                     <div>
                       <div className="text-xs font-medium text-slate-500">ตำแหน่งอื่นที่เกี่ยวข้อง</div>
@@ -123,7 +124,7 @@ export default function MappingPage() {
                         {an.relatedPositions.map((r) => (
                           <li key={r.positionId} className="flex items-start gap-2">
                             <Badge tone="blue">{posName(r.positionId)} {r.alignment}%</Badge>
-                            <span className="text-slate-600">{r.reason}</span>
+                            <span className="text-slate-600">{h(r.reason)}</span>
                           </li>
                         ))}
                       </ul>

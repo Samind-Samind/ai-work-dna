@@ -130,23 +130,8 @@ export async function generateJson<T>(opts: {
   return parseJson<T>(text, body?.candidates?.[0]?.finishReason ?? body?.promptFeedback?.blockReason ?? "unknown");
 }
 
-/**
- * แทนรหัสภายใน (เช่น C-REQ, PRJ-03, P-SBA) ด้วยชื่อที่อ่านเข้าใจ ในข้อความที่ผู้ใช้อ่าน
- * รหัสหน้าที่ใน JD (เช่น BA-R5) ไม่อยู่ใน dict จึงคงไว้ตามเดิม
- */
-export function humanize(text: string, dict: Record<string, string>): string {
-  let out = text;
-  for (const [code, name] of Object.entries(dict).sort((a, b) => b[0].length - a[0].length)) {
-    if (!/^[A-Za-z0-9-]+$/.test(code)) continue;
-    const c = code.replace(/-/g, "\\-"); // รหัสมีแต่ตัวอักษร ตัวเลข และ "-" จึงใช้ใน RegExp ได้ปลอดภัย
-    out = out
-      .split(`${code} ${name}`).join(name) // "C-REQ Requirement Analysis"
-      .split(`${code}: ${name}`).join(name)
-      .replace(new RegExp(`\\s*\\(\\s*${c}\\s*\\)`, "g"), "") // "โครงการ e-Document (PRJ-03)" — ข้อความหน้าวงเล็บระบุชื่ออยู่แล้ว
-      .replace(new RegExp(`(?<![A-Za-z0-9-])${c}(?![A-Za-z0-9-])`, "g"), name);
-  }
-  return out.replace(/\bJD\s+JD\s+/g, "JD ");
-}
+// ตัวแปลงรหัสเป็นชื่อใช้ร่วมกับฝั่ง browser (แปลงข้อความเก่าที่บันทึกไว้ตอนแสดงผล)
+export { humanize } from "@/lib/humanize";
 
 /** ข้อความที่ AI ห้ามพูด (CLAUDE.md rule 2, เอกสารข้อ 16) — ใช้ตรวจผลลัพธ์ซ้ำฝั่ง server */
 const FORBIDDEN = [/ควร(ได้รับการ)?เลื่อน(ตำแหน่ง|ขั้น)/, /แนะนำให้เลื่อน/, /สมควรเลื่อน/, /ให้คะแนนผลงาน/, /ผลการประเมิน(ผลงาน)?คือ/];

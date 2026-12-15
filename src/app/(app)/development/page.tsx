@@ -5,7 +5,7 @@ import { Check, ClipboardCheck, ListPlus, Loader2, Plus, RefreshCw, Send, Sparkl
 import { useData } from "@/context/DataContext";
 import { readiness } from "@/lib/analysis";
 import { PLAN_STATUS, thDate } from "@/lib/format";
-import { AIDisclaimer, AIExplainCard, Badge, Card, EmptyState, GapStatusBadge, LevelDots, PageHeader, ProgressBar, SubjectBanner } from "@/components/ui";
+import { AIDisclaimer, AIExplainCard, Badge, Card, EmptyState, GapStatusBadge, LevelDots, PageHeader, ProgressBar, SubjectBanner, useHumanize } from "@/components/ui";
 import type { PlanItem } from "@/types";
 
 /** บุคลากร+ตำแหน่งเป้าหมายที่ขอคำแนะนำอัตโนมัติไปแล้วในรอบการใช้งานนี้ */
@@ -13,6 +13,7 @@ const autoRequested = new Set<string>();
 
 export default function DevelopmentPage() {
   const { ds, loading, subject, isManager, decideRecommendation, savePlan, submitPlan, reviewPlan, aiStatus, aiJob, generateRecommendations, addRuleRecommendations } = useData();
+  const h = useHumanize();
   const plan = subject ? ds.developmentPlans.find((p) => p.employeeId === subject.id && p.targetPositionId === subject.targetPositionId) : undefined;
   const [items, setItems] = useState<PlanItem[]>([]);
   const [goal, setGoal] = useState("");
@@ -159,14 +160,14 @@ export default function DevelopmentPage() {
               }
               found={
                 <div className="space-y-1.5">
-                  <p>{rec.found}</p>
-                  <p className="text-xs text-slate-500">{rec.description}</p>
+                  <p>{h(rec.found)}</p>
+                  <p className="text-xs text-slate-500">{h(rec.description)}</p>
                   {rec.projectId && <p className="text-xs">Project: <b>{projName(rec.projectId)}</b></p>}
                 </div>
               }
               reasoning={
                 <div className="space-y-1.5">
-                  <p>{rec.reasoning}</p>
+                  <p>{h(rec.reasoning)}</p>
                   <p className="text-xs"><span className="text-slate-500">ผลลัพธ์ที่คาด:</span> {rec.expectedOutcome}</p>
                   <div className="flex flex-wrap gap-1">
                     <span className="text-xs text-slate-500">Evidence ที่ควรสร้าง:</span>

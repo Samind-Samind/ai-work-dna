@@ -6,10 +6,11 @@ import { Check, ClipboardList, X } from "lucide-react";
 import { useData } from "@/context/DataContext";
 import { analysisOf, capabilityProfile } from "@/lib/analysis";
 import { thDate } from "@/lib/format";
-import { AIExplainCard, Badge, Card, EmptyState, PageHeader } from "@/components/ui";
+import { AIExplainCard, Badge, Card, EmptyState, PageHeader, useHumanize } from "@/components/ui";
 
 export default function ApprovalsPage() {
   const { ds, isManager, reviewEvidence, setSubjectId } = useData();
+  const h = useHumanize();
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   if (!isManager) return <EmptyState>หน้านี้สำหรับหัวหน้างาน</EmptyState>;
@@ -57,7 +58,7 @@ export default function ApprovalsPage() {
               reasoning={
                 a ? (
                   <div className="space-y-1">
-                    <p>{a.reasoning}</p>
+                    <p>{h(a.reasoning)}</p>
                     <p className="text-xs text-slate-500">หากรับรอง ระดับความสามารถที่ได้รับผลกระทบ:</p>
                     <ul className="text-xs">
                       {a.competencies.map((c) => {

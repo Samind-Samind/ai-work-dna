@@ -4,10 +4,11 @@ import { Info, ScanSearch } from "lucide-react";
 import { useData } from "@/context/DataContext";
 import { ANALYSIS_PERIOD } from "@/data/seedData";
 import { outOfJd } from "@/lib/analysis";
-import { AIDisclaimer, AIExplainCard, Badge, Card, EmptyState, PageHeader, StatCard, SubjectBanner } from "@/components/ui";
+import { AIDisclaimer, AIExplainCard, Badge, Card, EmptyState, PageHeader, StatCard, SubjectBanner, useHumanize } from "@/components/ui";
 
 export default function OutOfJdPage() {
   const { ds, subject } = useData();
+  const h = useHumanize();
   if (!subject) return null;
   const o = outOfJd(ds, subject.id);
   const pos = ds.positions.find((p) => p.id === subject.positionId);
@@ -79,10 +80,10 @@ export default function OutOfJdPage() {
             key={work.id}
             title={work.title}
             tone="amber"
-            found={analysis.found}
+            found={h(analysis.found)}
             reasoning={
               <>
-                <p>{analysis.reasoning}</p>
+                <p>{h(analysis.reasoning)}</p>
                 <div className="mt-2 flex flex-wrap gap-1">
                   {analysis.relatedPositions.map((r) => (
                     <Badge key={r.positionId} tone="blue">{posName(r.positionId)} {r.alignment}%</Badge>
