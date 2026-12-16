@@ -1,0 +1,62 @@
+/* AI WorkDNA — ธีมสไลด์/ฉากวิดีโอ
+   สีจากโปรเจกต์: tailwind.config.ts (navy, royal) + globals.css (.btn-success emerald-600, body slate-50, .card border slate-200) */
+:root {
+  --navy: #0F172A;
+  --royal: #1E40AF;
+  --emerald: #059669;
+  --amber: #D97706;
+  --bg: #F8FAFC;
+  --card: #FFFFFF;
+  --line: #E2E8F0;
+  --ink: #1E293B;   /* text-slate-800 */
+  --muted: #475569; /* text-slate-600 */
+  --royal-50: #EFF6FF;
+  --emerald-50: #ECFDF5;
+  --amber-50: #FFFBEB;
+  --head: "Mitr", sans-serif;
+  --body: "Anuphan", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; background: var(--navy); overflow: hidden; }
+body { font-family: var(--body); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+/* เวที 1920×1080 ย่อ/ขยายให้พอดีหน้าต่าง */
+.stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; background: var(--bg); overflow: hidden; }
+
+h1, h2, h3, .head { font-family: var(--head); font-weight: 500; color: var(--navy); line-height: 1.25; }
+.kicker { font-family: var(--head); font-weight: 400; font-size: 28px; color: var(--royal); letter-spacing: .02em; display: inline-flex; align-items: center; gap: 14px; }
+.kicker::before { content: ""; width: 44px; height: 6px; border-radius: 3px; background: var(--emerald); }
+.muted { color: var(--muted); }
+.em { color: var(--royal); }
+.ok { color: var(--emerald); }
+.warn { color: var(--amber); }
+
+.card { background: var(--card); border: 2px solid var(--line); border-radius: 24px; box-shadow: 0 2px 6px rgba(15, 23, 42, .05); }
+.chip { display: inline-flex; align-items: center; height: 52px; padding: 0 24px; border-radius: 999px; background: var(--royal-50); color: var(--royal); font-family: var(--head); font-size: 26px; border: 2px solid #BFDBFE; }
+.chip.green { background: var(--emerald-50); color: var(--emerald); border-color: #A7F3D0; }
+.num { font-family: var(--head); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+
+/* กราฟิก: กล่องคงที่ ภาพพอดีกล่อง ไม่ล้นไปทับข้อความ */
+.art { position: absolute; display: flex; align-items: center; justify-content: center; }
+.art img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+
+/* กรอบภาพหน้าจอจริง */
+.shot { background: #fff; border-radius: 20px; border: 2px solid var(--line); box-shadow: 0 30px 60px rgba(15, 23, 42, .18); overflow: hidden; }
+.shot .bar { height: 36px; background: var(--navy); display: flex; align-items: center; gap: 10px; padding: 0 18px; }
+.shot .bar i { width: 12px; height: 12px; border-radius: 50%; background: #334155; display: block; }
+.shot img { display: block; width: 100%; }
+
+/* ---------- โมชัน (ทุกท่าเข้า ≤ 0.8 วินาที) ---------- */
+@keyframes pop {
+  0%   { opacity: 0; transform: translateY(40px) scale(.7); }
+  60%  { opacity: 1; transform: translateY(-6px) scale(1.05); }
+  80%  { transform: translateY(2px) scale(.98); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+/* ตัวละครขยับเบา ๆ (วนช้า ๆ หลังเด้งเข้าเสร็จ) */
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-10px) rotate(.6deg); } }
+/* พื้นหลัง parallax: เลื่อนเข้าช้ากว่าชั้นหน้า */
+@keyframes parallaxIn { from { transform: translate(-60px, 24px) scale(1.04); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes drift { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(18px, -10px); } }

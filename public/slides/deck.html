@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>AI WorkDNA — Demo Day</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600&family=Mitr:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="theme.css">
+<style>
+  .slide { position: absolute; inset: 0; display: none; }
+  .slide.active { display: block; }
+  .slide.active .pop { animation: pop .5s cubic-bezier(.2,.8,.3,1.1) both; animation-delay: var(--d, 0s); }
+  .slide.active .rise { animation: rise .5s ease-out both; animation-delay: var(--d, 0s); }
+  .slide.active .bob { animation: bob 3.6s ease-in-out .8s infinite; }
+  .slide.active .bgl { animation: parallaxIn .8s ease-out both, drift 18s ease-in-out .8s infinite; }
+
+  .foot { position: absolute; left: 96px; right: 96px; bottom: 40px; height: 32px; display: flex; justify-content: space-between; align-items: center; font-family: var(--head); font-size: 22px; color: #94A3B8; }
+  .foot b { color: var(--navy); font-weight: 500; }
+
+  .col { position: absolute; }
+  .bul { list-style: none; display: grid; gap: 22px; }
+  .bul li { font-size: 32px; line-height: 1.45; padding-left: 44px; position: relative; color: var(--ink); }
+  .bul li::before { content: ""; position: absolute; left: 0; top: 16px; width: 18px; height: 18px; border-radius: 6px; background: var(--royal); }
+  .bul li.g::before { background: var(--emerald); }
+
+  /* 1 — ปก */
+  #s1 h1 { font-size: 150px; font-weight: 600; letter-spacing: -.01em; line-height: 1.05; }
+  #s1 .th { font-family: var(--head); font-size: 58px; color: var(--royal); margin-top: 22px; line-height: 1.3; }
+  #s1 .en { font-size: 30px; color: var(--muted); margin-top: 18px; }
+  #s1 .users { display: flex; gap: 16px; margin-top: 48px; align-items: center; }
+  #s1 .users span.l { font-size: 28px; color: var(--muted); margin-right: 6px; }
+
+  /* 2 — ปัญหา */
+  #s2 h2 { font-size: 66px; margin: 22px 0 40px; }
+  .stat { display: flex; align-items: center; gap: 32px; padding: 30px 40px; }
+  .stat .num { font-size: 104px; color: var(--amber); }
+  .stat p { font-size: 28px; line-height: 1.45; }
+  .stat small { display: block; font-size: 22px; color: #94A3B8; margin-top: 4px; }
+
+  /* 3 — Design Thinking */
+  #s3 h2 { font-size: 60px; margin-top: 18px; }
+  .dt { position: absolute; top: 300px; width: 400px; height: 660px; padding: 0; display: flex; flex-direction: column; }
+  .dt .pic { height: 270px; display: flex; align-items: center; justify-content: center; padding: 26px 40px 10px; }
+  .dt .pic img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .dt .txt { padding: 6px 32px 30px; }
+  .dt .step { font-family: var(--head); font-size: 24px; color: var(--royal); }
+  .dt h3 { font-size: 36px; margin: 2px 0 8px; }
+  .dt .big { font-family: var(--head); font-size: 34px; color: var(--navy); margin-bottom: 8px; }
+  .dt .big .num { font-size: 56px; color: var(--royal); }
+  .dt p { font-size: 25px; line-height: 1.5; color: var(--muted); }
+
+  /* 4 — คลิประบบจริง */
+  #s4 .bgwrap { position: absolute; left: 680px; top: 70px; width: 1350px; height: 918px; }
+  #s4 .bgwrap img { width: 100%; height: 100%; object-fit: contain; }
+  #s4 h2 { font-size: 72px; margin: 22px 0 36px; }
+  #s4 .steps { list-style: none; counter-reset: k; display: grid; gap: 14px; }
+  #s4 .steps li { font-size: 28px; line-height: 1.4; display: flex; gap: 16px; align-items: center; }
+  #s4 .steps li::before { counter-increment: k; content: counter(k); width: 42px; height: 42px; border-radius: 12px; background: var(--royal-50); color: var(--royal); font-family: var(--head); font-size: 24px; display: flex; align-items: center; justify-content: center; flex: none; border: 2px solid #BFDBFE; }
+  #s4 .shot { position: absolute; left: 790px; top: 225px; width: 1040px; }
+  #s4 .shot iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: #000; }
+  #s4.playing .play { display: none; }
+  #s4 .play { border: 0; cursor: pointer; transition: transform .2s; }
+  #s4 .play:hover { transform: scale(1.06); }
+  #s4 .play { position: absolute; left: 1310px; top: 470px; width: 132px; height: 132px; margin-left: -66px; border-radius: 50%; background: var(--royal); box-shadow: 0 20px 40px rgba(30,64,175,.4); display: flex; align-items: center; justify-content: center; }
+  #s4 .play::after { content: ""; border-left: 44px solid #fff; border-top: 28px solid transparent; border-bottom: 28px solid transparent; margin-left: 12px; }
+  #s4 .tag { margin-top: 36px; font-size: 22px; line-height: 1.5; color: var(--muted); }
+
+  /* 5 — AI */
+  #s5 h2 { font-size: 58px; margin: 18px 0 34px; }
+  .do { display: grid; gap: 16px; }
+  .do div { display: flex; align-items: center; gap: 22px; font-size: 32px; }
+  .do .n { width: 56px; height: 56px; border-radius: 16px; background: var(--royal); color: #fff; font-family: var(--head); font-size: 30px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .why { margin-top: 34px; padding: 26px 32px; }
+  .why .t { font-family: var(--head); font-size: 26px; color: var(--navy); margin-bottom: 14px; }
+  .why .chips { display: flex; flex-wrap: wrap; gap: 12px; }
+  .why .chip { height: 46px; font-size: 24px; }
+  .guard { margin-top: 26px; font-size: 27px; line-height: 1.5; color: var(--ink); padding-left: 22px; border-left: 6px solid var(--emerald); }
+  .metric { position: absolute; padding: 24px 30px; height: 226px; }
+  .metric .num { font-size: 92px; }
+  .metric p { font-size: 25px; line-height: 1.45; color: var(--muted); margin-top: 26px; }
+  .proof { position: absolute; }
+  .proof .cap { font-size: 21px; color: var(--muted); margin-bottom: 8px; }
+  .proof .crop { border-radius: 14px; border: 2px solid var(--line); overflow: hidden; height: 72px; background: #F8FAFC; }
+  .proof .crop img { display: block; width: 935px; max-width: none; margin: -184px 0 0 -184px; } /* ส่วนการ์ดตัวเลขในหน้า ความแม่นยำของ AI */
+
+  /* 6 — ใช้ต่อ */
+  #s6 h2 { font-size: 64px; margin: 18px 0 30px; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .kpi { padding: 24px 26px; }
+  .kpi .num { font-size: 64px; color: var(--royal); }
+  .kpi .num small { font-size: 30px; }
+  .kpi p { font-size: 23px; line-height: 1.45; color: var(--muted); margin-top: 8px; }
+  .prep { margin-top: 24px; font-size: 25px; line-height: 1.55; color: var(--ink); }
+  .ask { margin-top: 26px; padding: 26px 32px; background: var(--emerald-50); border-color: #A7F3D0; }
+  .ask .t { font-family: var(--head); font-size: 26px; color: var(--emerald); }
+  .ask .b { font-family: var(--head); font-size: 38px; color: var(--navy); margin-top: 4px; line-height: 1.3; }
+  .ask p { font-size: 24px; color: var(--muted); margin-top: 6px; }
+  .url { position: absolute; right: 96px; top: 860px; text-align: right; }
+  .url .l { font-size: 24px; color: var(--muted); }
+  .url .u { font-family: var(--head); font-size: 44px; color: var(--royal); }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+
+  <!-- 1 ปก -->
+  <section class="slide" id="s1" data-n="1">
+    <div class="art bgl" style="left:1030px; top:200px; width:880px; height:600px; opacity:.55"><img src="img/bg-shapes.webp" alt=""></div>
+    <div class="col" style="left:120px; top:250px; width:900px">
+      <div class="kicker rise" style="--d:0s">RAISE-2 Demo Day · AI Innovation Challenge 2026</div>
+      <h1 class="rise" style="--d:.1s; margin-top:26px">AI WorkDNA</h1>
+      <div class="th rise" style="--d:.2s">เข้าใจงานที่ทำจริง<br>เพื่อค้นพบศักยภาพ</div>
+      <div class="en rise" style="--d:.3s">Understand the Work. Discover the Potential.</div>
+      <div class="users rise" style="--d:.3s"><span class="l">สำหรับ</span><span class="chip">บุคลากร</span><span class="chip">หัวหน้างาน</span><span class="chip green">HR</span></div>
+    </div>
+    <div class="art bob" style="left:1100px; top:120px; width:700px; height:850px"><img class="pop" style="--d:.2s" src="img/01-hero.webp" alt="DNA จากงานจริง คลายเป็นเส้นทางเติบโต"></div>
+    <div class="foot"><b>AI WorkDNA</b><span>1 / 6</span></div>
+  </section>
+
+  <!-- 2 ปัญหา -->
+  <section class="slide" id="s2" data-n="2">
+    <div class="col" style="left:120px; top:130px; width:960px">
+      <div class="kicker rise">ปัญหา</div>
+      <h2 class="rise" style="--d:.1s">หัวหน้าตอบไม่ได้ว่า<br>ลูกทีมแต่ละคน <span class="em">ทำงานอะไรจริง</span></h2>
+      <ul class="bul rise" style="--d:.2s">
+        <li>งานแทรก งานนอก JD ไม่ถูกบันทึกไว้ที่ไหน</li>
+        <li>ความสามารถในระบบ HR มาจากการประเมินตัวเอง</li>
+        <li>คนที่ทำงานเกินหน้าที่ <b>ไม่มีใครเห็น</b></li>
+      </ul>
+      <div class="card stat rise" style="--d:.3s; margin-top:44px; width:880px">
+        <div class="num"><span class="count" data-to="2">2</span></div>
+        <p><b>ชั่วโมงต่อคน</b> — วิเคราะห์งานเทียบ JD ทีละคน<small>ค่าประมาณการจาก Requirement §13 ยังไม่ได้วัดจริง</small></p>
+      </div>
+    </div>
+    <div class="art bob" style="left:1150px; top:150px; width:680px; height:800px"><img class="pop" style="--d:.15s" src="img/02-problem.webp" alt="พนักงานหลังกองงานแทรก"></div>
+    <div class="foot"><b>AI WorkDNA</b><span>2 / 6</span></div>
+  </section>
+
+  <!-- 3 Design Thinking -->
+  <section class="slide" id="s3" data-n="3">
+    <div class="col" style="left:120px; top:96px; width:1680px">
+      <div class="kicker rise">Design Thinking</div>
+      <h2 class="rise" style="--d:.05s">จากเสียงของทีมไอที 6 คน สู่ระบบที่ใช้ AI จริง</h2>
+    </div>
+    <div class="card dt" style="left:120px">
+      <div class="pic"><img class="pop" style="--d:0s" src="img/03-dt-1.webp" alt=""></div>
+      <div class="txt rise" style="--d:.1s"><div class="step">ขั้น 1</div><h3>เข้าใจผู้ใช้</h3>
+        <div class="big">สัมภาษณ์ <span class="num count" data-to="6">6</span> คน</div>
+        <p>หัวหน้า 1 · Dev 2 · QA 2 · BA 1</p></div>
+    </div>
+    <div class="card dt" style="left:546px">
+      <div class="pic"><img class="pop" style="--d:.1s" src="img/03-dt-2.webp" alt=""></div>
+      <div class="txt rise" style="--d:.2s"><div class="step">ขั้น 2</div><h3>นิยามปัญหา</h3>
+        <div class="big"><span class="num count" data-to="5">5</span> จาก 6 คนตรงกัน</div>
+        <p>ไม่รู้ว่างานพาไปตำแหน่งไหน ขาดอะไร ควรทำอะไรต่อ · หัวหน้ามองไม่เห็นงานแทรก</p></div>
+    </div>
+    <div class="card dt" style="left:972px">
+      <div class="pic"><img class="pop" style="--d:.2s" src="img/03-dt-3.webp" alt=""></div>
+      <div class="txt rise" style="--d:.3s"><div class="step">ขั้น 3</div><h3>ไอเดีย</h3>
+        <div class="big">ทุกคำตอบเป็นหน้าจอ</div>
+        <p>งานนอก JD · หลักฐาน · ช่องว่างความสามารถ · แผนพัฒนาจากงานจริง · ภาพรวมทีม</p></div>
+    </div>
+    <div class="card dt" style="left:1398px">
+      <div class="pic"><img class="pop" style="--d:.3s" src="img/03-dt-4.webp" alt=""></div>
+      <div class="txt rise" style="--d:.3s"><div class="step">ขั้น 4</div><h3>ต้นแบบและทดสอบ</h3>
+        <div class="big">ทำ <span class="num count" data-to="3">3</span> รอบ</div>
+        <p>ข้อมูลตัวอย่าง → เชื่อม Gemini จริง → ทางสำรองเมื่อ AI ใช้ไม่ได้</p></div>
+    </div>
+    <div class="foot"><b>AI WorkDNA</b><span>3 / 6</span></div>
+  </section>
+
+  <!-- 4 คลิประบบจริง -->
+  <section class="slide" id="s4" data-n="4">
+    <div class="bgwrap bgl"><img src="img/bg-shapes.webp" alt=""></div>
+    <div class="col" style="left:120px; top:150px; width:620px">
+      <div class="kicker rise">คลิประบบจริง · 62 วินาที</div>
+      <h2 class="rise" style="--d:.1s">ระบบจริง<br>ใช้ได้ตอนนี้<br><span class="em">ด้วยบัญชี Google</span></h2>
+      <ol class="steps rise" style="--d:.2s">
+        <li>บันทึกงานที่ทำจริง</li>
+        <li>AI เทียบงานกับ JD พร้อมเหตุผล</li>
+        <li>ค้นพบงานนอก JD</li>
+        <li>เห็นช่องว่าง และงานที่ช่วยพัฒนา</li>
+        <li>หัวหน้ารับรองหลักฐาน</li>
+      </ol>
+      <div class="tag rise" style="--d:.3s">ภาพจากระบบจริง ai-work-dna.vercel.app<br>ข้อมูลบุคลากรเป็นตัวละครสมมุติ</div>
+    </div>
+    <div class="shot pop" style="--d:.2s"><div class="bar"><i></i><i></i><i></i></div><img src="img/dashboard.webp" alt="หน้าภาพรวมของฉัน จากระบบจริง"></div>
+    <button class="play pop" style="--d:.3s" id="playDemo" aria-label="เล่นคลิประบบจริง"></button>
+    <div class="foot"><b>AI WorkDNA</b><span>4 / 6</span></div>
+  </section>
+
+  <!-- 5 AI ทำอะไร ระวังอะไร -->
+  <section class="slide" id="s5" data-n="5">
+    <div class="col" style="left:120px; top:96px; width:900px">
+      <div class="kicker rise">AI ทำอะไร ระวังอะไร</div>
+      <h2 class="rise" style="--d:.05s">Google Gemini ช่วยวิเคราะห์<br><span class="ok">คนเป็นผู้ตัดสิน</span></h2>
+      <div class="do rise" style="--d:.1s">
+        <div><span class="n">1</span>เทียบงานกับ JD ทุกตำแหน่ง</div>
+        <div><span class="n">2</span>หางานนอก JD</div>
+        <div><span class="n">3</span>แนะนำงานจริงที่ช่วยพัฒนา</div>
+      </div>
+      <div class="card why rise" style="--d:.2s">
+        <div class="t">ทุกผลบอก — คนยอมรับ แก้ หรือปฏิเสธได้เสมอ</div>
+        <div class="chips"><span class="chip">พบอะไร</span><span class="chip">เพราะอะไร</span><span class="chip">อ้างหลักฐานไหน</span><span class="chip">มั่นใจแค่ไหน</span></div>
+      </div>
+      <div class="guard rise" style="--d:.3s">AI ไม่ให้คะแนน ไม่แนะนำเลื่อนตำแหน่ง<br>ถ้า AI ใช้ไม่ได้ คนทำต่อเองได้ทุกขั้น</div>
+    </div>
+    <div class="art bob" style="left:1080px; top:90px; width:740px; height:460px"><img class="pop" style="--d:.1s" src="img/05-ai.webp" alt="งาน → AI วิเคราะห์ → ความสามารถ โดยมีหัวหน้ารับรอง"></div>
+    <div class="card metric pop" style="--d:.2s; left:1080px; top:570px; width:360px">
+      <div class="num ok"><span class="count" data-to="87">87</span>%</div>
+      <p>จัดงานนอก JD ตรง<br>(ข้อมูลตัวอย่าง 30 งาน)</p>
+    </div>
+    <div class="card metric pop" style="--d:.3s; left:1460px; top:570px; width:360px">
+      <div class="num em">~<span class="count" data-to="30">30</span></div>
+      <p><b>วินาที</b> วิเคราะห์ <span class="count" data-to="17">17</span> งาน<br>(วัดจากการเรียก AI จริง)</p>
+    </div>
+    <div class="proof rise" style="--d:.3s; left:1080px; top:830px; width:740px">
+      <div class="cap">จากหน้า “ความแม่นยำของ AI” ในระบบจริง</div>
+      <div class="crop"><img src="img/ai-evaluation.webp" alt="การ์ดตัวเลขความแม่นยำของ AI"></div>
+    </div>
+    <div class="foot"><b>AI WorkDNA</b><span>5 / 6</span></div>
+  </section>
+
+  <!-- 6 ใช้ต่อ + สิ่งเดียวที่ขอ -->
+  <section class="slide" id="s6" data-n="6">
+    <div class="col" style="left:120px; top:90px; width:1060px">
+      <div class="kicker rise">ก้าวต่อไป · ใช้ในองค์กร</div>
+      <h2 class="rise" style="--d:.05s">นำร่อง <span class="em"><span class="count" data-to="3">3</span> เดือน</span> กับทีมไอที <span class="count" data-to="6">6</span> คน</h2>
+      <div class="kpis rise" style="--d:.1s">
+        <div class="card kpi"><div class="num">≤<span class="count" data-to="15">15</span><small> นาที</small></div><p>เวลาเทียบงานกับ JD ต่อคน</p></div>
+        <div class="card kpi"><div class="num ok" style="font-size:52px; padding-top:8px">ยอมรับ</div><p>สัดส่วนผล AI ที่หัวหน้ายอมรับ</p></div>
+        <div class="card kpi"><div class="num warn" style="font-size:52px; padding-top:8px">ค้นพบ</div><p>งานนอก JD ที่ค้นพบ</p></div>
+      </div>
+      <div class="prep rise" style="--d:.2s">ก่อนเริ่ม: ปิดสิทธิ์เขียนข้อมูลให้รัดกุม · วัดค่า API จริง (ตอนนี้ใช้ระดับฟรี)<br>หลังจบหลักสูตร: หัวหน้าทีมนำร่องเป็นผู้ดูแลระบบต่อ</div>
+      <div class="card ask rise" style="--d:.3s">
+        <div class="t">สิ่งเดียวที่เราขอ</div>
+        <div class="b">ผู้เชี่ยวชาญ HR 1 ท่าน ช่วยตรวจ JD และ Competency</div>
+        <p>เพื่อเปลี่ยนค่าประมาณวันนี้ ให้เป็นผลที่วัดได้จริง</p>
+      </div>
+    </div>
+    <div class="art bob" style="left:1230px; top:110px; width:600px; height:700px"><img class="pop" style="--d:.15s" src="img/06-next.webp" alt="เส้นทางเติบโตไปด้วยกัน"></div>
+    <div class="url rise" style="--d:.3s"><div class="l">ลองใช้ได้ทันที</div><div class="u">ai-work-dna.vercel.app</div></div>
+    <div class="foot"><b>AI WorkDNA — เข้าใจงานที่ทำจริง เพื่อค้นพบศักยภาพ</b><span>6 / 6</span></div>
+  </section>
+
+</div>
+<script>
+  const stage = document.getElementById("stage");
+  const slides = [...document.querySelectorAll(".slide")];
+  const fit = () => {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `translate(${(innerWidth - 1920 * s) / 2}px, ${(innerHeight - 1080 * s) / 2}px) scale(${s})`;
+  };
+  addEventListener("resize", fit); fit();
+
+  // ตัวเลขนับขึ้นภายใน 0.8 วินาที
+  const countUp = (root) => {
+    const els = [...root.querySelectorAll(".count")];
+    const t0 = performance.now();
+    const tick = (now) => {
+      const p = Math.min(1, (now - t0) / 800), e = 1 - Math.pow(1 - p, 3);
+      els.forEach((el) => { el.textContent = Math.round(+el.dataset.to * e); });
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+
+  // คลิประบบจริงบน YouTube: เล่นในกรอบภาพของแผ่นที่ 4 ถ้าเปิดสไลด์ผ่าน http(s)
+  // ถ้าเปิดจากไฟล์ในเครื่อง (file://) YouTube ไม่ยอมฝังวิดีโอ จึงเปิดลิงก์ในแท็บใหม่แทน
+  const VIDEO_ID = "BpmiHyMT6Ps";
+  const s4 = document.getElementById("s4"), shot = s4.querySelector(".shot"), shotImg = shot.querySelector("img");
+  const stopDemo = () => { const f = shot.querySelector("iframe"); if (f) { f.replaceWith(shotImg); s4.classList.remove("playing"); } };
+  document.getElementById("playDemo").addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!/^https?:/.test(location.protocol)) { window.open("https://youtu.be/" + VIDEO_ID, "_blank", "noopener"); return; }
+    const f = document.createElement("iframe");
+    f.src = "https://www.youtube-nocookie.com/embed/" + VIDEO_ID + "?autoplay=1&rel=0&modestbranding=1&playsinline=1";
+    f.title = "คลิประบบจริง AI WorkDNA";
+    f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    f.allowFullscreen = true;
+    f.referrerPolicy = "strict-origin-when-cross-origin";
+    shotImg.replaceWith(f);
+    s4.classList.add("playing");
+  });
+  shot.addEventListener("click", (e) => { if (s4.classList.contains("playing")) e.stopPropagation(); });
+
+  let cur = 0;
+  const show = (i) => {
+    if (i !== cur) stopDemo();
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach((s, k) => s.classList.toggle("active", k === cur));
+    countUp(slides[cur]);
+    history.replaceState(null, "", "#" + (cur + 1));
+  };
+  addEventListener("keydown", (e) => {
+    if (e.target.closest && e.target.closest("button, iframe")) return; // กด Enter/Space ที่ปุ่มเล่น ไม่เปลี่ยนแผ่น
+    if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) show(cur + 1);
+    if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) show(cur - 1);
+    if (e.key === "Home") show(0);
+    if (e.key === "End") show(slides.length - 1);
+  });
+  stage.addEventListener("click", (e) => show(cur + (e.clientX < innerWidth / 3 ? -1 : 1)));
+  window.goTo = (n) => show(n - 1);
+  show((parseInt(location.hash.slice(1)) || 1) - 1);
+</script>
+</body>
+</html>
